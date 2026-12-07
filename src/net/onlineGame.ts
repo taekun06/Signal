@@ -10,7 +10,7 @@
 // une mise en veille ou une coupure réseau, la liaison se rétablit d’elle-même.
 
 import { useEffect, useState } from "preact/hooks";
-import { type Action, type GameState, type TeamConfig, type TeamId, RuleError, applyAction, createGame } from "../game/rules";
+import { type Action, type GameState, type TeamConfig, type TeamId, RuleError, WRITE_TIMER_SECONDS, applyAction, createGame } from "../game/rules";
 import { type Link, type LinkEvent, openLink, randomRoom, testLink } from "./link";
 import { randomSeed } from "./localGame";
 
@@ -28,7 +28,7 @@ export interface OnlineSave {
   team: TeamId;
   me: TeamConfig;
   opponent: TeamConfig | null;
-  /** Sablier de 30 secondes après le premier crypteur (réglé par l’hôte). */
+  /** Sabliers (réglés par l’hôte) : 90 s pour écrire, 30 s après le premier crypteur, 40 s après la première équipe qui a décodé. */
   timer: boolean;
   state: GameState | null;
   holder: string | null;
@@ -131,6 +131,8 @@ function stamp(action: Action, state: GameState): Action {
     const now = action.force ? Math.max(Date.now(), state.decodeDeadline ?? 0) : Date.now();
     return { ...action, now };
   }
+  // Une nouvelle manche lance le temps d’écriture à l’heure de l’hôte.
+  if (action.type === "continue" || action.type === "rematch") return { ...action, now: Date.now() };
   if (action.type !== "submitClues") return action;
   const now = action.force ? Math.max(Date.now(), state.clueDeadline ?? 0) : Date.now();
   return { ...action, now };
@@ -301,7 +303,8 @@ export class OnlineSession {
   start() {
     const { me, opponent, timer } = this.save;
     if (this.save.role !== "host" || !opponent) return;
-    const state = createGame({ teams: { A: me, B: opponent }, settings: { timerSeconds: timer ? 30 : 0, simultaneous: true } }, randomSeed());
+    const settings = { timerSeconds: timer ? 30 : 0, writeSeconds: timer ? WRITE_TIMER_SECONDS : 0, simultaneous: true };
+    const state = createGame({ teams: { A: me, B: opponent }, settings }, randomSeed(), Date.now());
     this.update({ state, holder: null });
     this.sync();
   }

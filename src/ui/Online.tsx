@@ -31,7 +31,7 @@ import {
 import { Briefing, FirstGameToggle } from "./Briefing";
 import { FirstGameProvider, hasPlayedBefore, markPlayed } from "./firstGame";
 import { PixelIcon } from "./icons";
-import { CarnetPull } from "./Carnet";
+import { CarnetBody, CarnetPull } from "./Carnet";
 import { Button, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
 import { PauseMenu } from "./PauseMenu";
 import { Qr } from "./Qr";
@@ -290,10 +290,10 @@ function Lobby({ session, onLeave, onBriefing }: { session: OnlineSession; onLea
       <div class="lobby__timer">
         {host ? (
           <button type="button" class="linkish" onClick={() => session.setTimer(!save.timer)}>
-            ⧗ SABLIER DE 30 S APRÈS LE PREMIER CRYPTEUR : {save.timer ? "ACTIVÉ" : "COUPÉ"}
+            ⧗ SABLIERS (1:30 POUR ÉCRIRE, PUIS 30 S) : {save.timer ? "ACTIVÉS" : "COUPÉS"}
           </button>
         ) : (
-          <span class="hint">⧗ Sablier de 30 s après le premier crypteur : {save.timer ? "activé" : "coupé"}</span>
+          <span class="hint">⧗ Sabliers (1:30 pour écrire, puis 30 s) : {save.timer ? "activés" : "coupés"}</span>
         )}
       </div>
       <div class="actions">
@@ -380,6 +380,34 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
     note = "Dernière chance de départager les équipes.";
   }
 
+  // Dès la manche 2, l’attente sert à quelque chose : le carnet adverse est
+  // posé sur l’écran, avec nos hypothèses, pour préparer l’interception.
+  const desk = round.number > 1 && (state.phase === "clues" || (state.phase === "decode" && !!state.settings.simultaneous));
+  if (desk) {
+    return (
+      <div class="screen listen listen--desk" data-tint={team}>
+        <div class="listen__strip" data-tint={other}>
+          <canvas class="handoff__trace" ref={canvasRef} aria-hidden="true" />
+          <div class="listen__strip-ui">
+            <span class="handoff__read" aria-hidden="true">
+              <span>CH2 · {title}</span>
+              <span class="handoff__live">● {teamMark(other)} {otherName}</span>
+            </span>
+            <p class="listen__sub">
+              <TypeText text={sub.toUpperCase()} speed={30} cursor />
+            </p>
+          </div>
+        </div>
+        <p class="listen__lead">
+          {state.phase === "clues" ? "> PRÉPAREZ L’INTERCEPTION · notez une hypothèse sous chaque numéro" : "> RELISEZ LE CARNET · les révélations arrivent"}
+        </p>
+        <div class="listen__carnet">
+          <CarnetBody state={state} viewer={team} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div class="screen handoff listen" data-tint={other}>
       <canvas class="handoff__trace" ref={canvasRef} aria-hidden="true" />
@@ -404,21 +432,26 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
   );
 }
 
+const formatClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
 // ---------------------------------------------------------------------------
 // Pression : l’autre équipe a fini, le compte à rebours tourne sur les deux
 // téléphones. La barre est à la couleur de l’équipe qui attend.
 
 function Pressure({ state, me }: { state: GameState; me: TeamId }) {
   const deadline = state.phase === "clues" ? state.clueDeadline : state.phase === "decode" ? state.decodeDeadline ?? null : null;
-  const total = (state.phase === "clues" ? state.settings.timerSeconds : DECODE_TIMER_SECONDS) * 1000;
-  const pressured = pendingTeams(state).includes(me);
+  const pending = pendingTeams(state);
+  const pressured = pending.includes(me);
+  // Temps d’écriture : les deux crypteurs écrivent encore, personne n’a fini.
+  const writing = state.phase === "clues" && pending.length === 2;
+  const total = (writing ? state.settings.writeSeconds ?? 0 : state.phase === "clues" ? state.settings.timerSeconds : DECODE_TIMER_SECONDS) * 1000;
   const [now, setNow] = useState(Date.now());
   const lastSecond = useRef<number | null>(null);
 
   useEffect(() => {
     if (!deadline) return;
     lastSecond.current = null;
-    if (pressured) {
+    if (pressured && !writing) {
       play("alarm");
       vibrate([60, 40, 60, 40, 200]);
     }
@@ -439,6 +472,24 @@ function Pressure({ state, me }: { state: GameState; me: TeamId }) {
   }, [seconds]);
 
   if (!deadline || state.phase === "over") return null;
+  if (writing) {
+    return (
+      <div
+        class={`pressure is-writing${seconds <= 10 ? " is-urgent is-pressured" : ""}`}
+        data-tint={me}
+        role="timer"
+        aria-live={seconds <= 10 ? "assertive" : "off"}
+        style={{ "--p": total ? Math.min(1, left / total) : 0 }}
+      >
+        <span class="pressure__bar" aria-hidden="true" />
+        <span class="pressure__label">
+          TEMPS D’ÉCRITURE
+          <small>les deux crypteurs transmettent avant la fin</small>
+        </span>
+        <b class="pressure__time">{formatClock(seconds)}</b>
+      </div>
+    );
+  }
   const done = otherTeam(me);
   const finished = pressured ? done : me;
   const otherName = state.teams[done].name.toUpperCase();
@@ -451,16 +502,14 @@ function Pressure({ state, me }: { state: GameState; me: TeamId }) {
       data-tint={finished}
       role="timer"
       aria-live={seconds <= 10 ? "assertive" : "off"}
-      style={{ "--p": total ? left / total : 0 }}
+      style={{ "--p": total ? Math.min(1, left / total) : 0 }}
     >
       <span class="pressure__bar" aria-hidden="true" />
       <span class="pressure__label">
         {label}
         <small>{sub}</small>
       </span>
-      <b class="pressure__time">
-        0:{String(seconds).padStart(2, "0")}
-      </b>
+      <b class="pressure__time">{formatClock(seconds)}</b>
     </div>
   );
 }
