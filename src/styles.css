@@ -2470,11 +2470,10 @@ button:disabled {
 }
 
 .timeline__team {
-  font: 400 18px/1 var(--display);
+  font: 400 18px/1.05 var(--display);
   color: var(--hi);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  /* Le nom peut passer à la ligne : mieux qu’un « LES … » tronqué. */
+  overflow-wrap: anywhere;
 }
 
 .timeline__cell {
@@ -4571,5 +4570,146 @@ button:disabled {
   from {
     opacity: 0;
     filter: brightness(3);
+  }
+}
+
+
+/* ------------------------------------------------------------------------ */
+/* Bandeau limpide : qui joue, ce qu’on fait, et où en est le score          */
+
+.hud {
+  gap: 7px;
+}
+
+.hud__teams {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: start;
+}
+
+.hud__team,
+.hud__team.is-focus {
+  display: grid;
+  gap: 3px;
+  padding: 0 0 5px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  box-shadow: none;
+  opacity: 1;
+}
+
+.hud__team.is-focus {
+  border-bottom-color: var(--ph);
+}
+
+.hud__team[data-tint="B"] {
+  justify-items: end;
+  text-align: right;
+}
+
+.hud__team .hud__name {
+  width: auto;
+  max-width: 100%;
+  font: 400 21px/1 var(--display);
+  letter-spacing: 0.06em;
+  color: var(--ph);
+}
+
+.hud__lamp-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: 400 9.5px/1 var(--mono);
+  letter-spacing: 0.14em;
+  color: var(--dim);
+}
+
+.hud__team[data-tint="B"] .hud__lamp-row {
+  flex-direction: row-reverse;
+}
+
+.hud__lamp-row .tokens i {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+}
+
+.hud__lamp-row--bad {
+  opacity: 0.85;
+}
+
+/* La phrase que tout le monde lit en premier. */
+.hud__state {
+  margin: 1px 0 0;
+  font: 400 25px/1.05 var(--display);
+  letter-spacing: 0.04em;
+  color: var(--hi);
+  text-shadow: 0 0 12px var(--glow);
+}
+
+.hud__manche {
+  display: block;
+  font-size: 13px;
+  letter-spacing: 0.22em;
+  color: var(--dim);
+  text-shadow: none;
+}
+
+.hud__sub {
+  margin: 0;
+  font: 400 11px/1.35 var(--mono);
+  letter-spacing: 0.05em;
+  color: var(--dim);
+}
+
+.hud__alert {
+  margin: 2px 0 0;
+  font: 400 15px/1.1 var(--display);
+  letter-spacing: 0.06em;
+  color: var(--ph);
+  animation: hud-alert 1.6s steps(2, end) infinite;
+}
+
+.hud__alert.is-bad {
+  color: var(--bad);
+}
+
+@keyframes hud-alert {
+  50% {
+    opacity: 0.4;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud__alert {
+    animation: none;
+  }
+}
+
+/* Les quatre temps de la manche : des crans, plus d’étiquettes. */
+.steps {
+  gap: 6px;
+}
+
+.steps__item,
+.steps__item.is-done,
+.steps__item.is-now {
+  display: block;
+  min-height: 5px;
+  padding: 0;
+  border-top-width: 5px;
+  font-size: 0;
+}
+
+@media (max-width: 420px) {
+  .hud__state {
+    font-size: 22px;
+  }
+  .hud__team .hud__name {
+    font-size: 19px;
+  }
+  .hud__teams {
+    gap: 10px;
   }
 }

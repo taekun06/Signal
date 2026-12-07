@@ -4,7 +4,7 @@ import { useFirstGame } from "./firstGame";
 import { PHOSPHOR, runScramble } from "../fx/canvasFx";
 import { supportsWarp, useGuide, useImmersion, useScreenShape } from "../fx/display";
 import { play, screenLoad, setHumTeam, setTension, vibrate } from "../fx/feedback";
-import { type GameState, type TeamId, TEAM_IDS, currentRound, interceptionAllowed, otherTeam, sameCode, signalsToDecode } from "../game/rules";
+import { type GameState, type TeamId, TEAM_IDS, currentRound, encryptorFor, interceptionAllowed, otherTeam, sameCode, signalsToDecode } from "../game/rules";
 
 export type Tint = TeamId;
 
@@ -490,17 +490,88 @@ function shownScores(state: GameState, hold: HudHold) {
   return scores;
 }
 
-export function HeaderBar({ state, label, focus }: { state: GameState; label?: string; focus?: TeamId }) {
+/**
+ * Ce qu’il faut lire en haut de l’écran : à qui c’est le tour, ce qu’on fait,
+ * et s’il reste un point avant la victoire ou la défaite.
+ */
+export function statusLine(
+  state: GameState,
+  { focus, viewer, label }: { focus?: TeamId; viewer?: TeamId; label?: string },
+): { main: string; sub?: string } {
+  const round = currentRound(state);
+  const name = (team: TeamId) => `${teamMark(team)} ${state.teams[team].name.toUpperCase()}`;
+  if (label) return { main: label };
+  switch (state.phase) {
+    case "clues": {
+      const pending = TEAM_IDS.filter((team) => !round.transmissions[team].clues);
+      const team = focus ?? (viewer && pending.includes(viewer) ? viewer : pending[0]);
+      if (!team) return { main: "ON TRANSMET" };
+      const writer = encryptorFor(state.teams[team].players, round.number).toUpperCase();
+      const next = pending.find((other) => other !== team);
+      if (viewer) {
+        return viewer === team
+          ? { main: "À TOI D’ÉCRIRE", sub: `${writer} crypte pour ${name(team)}` }
+          : { main: `${writer} ÉCRIT`, sub: `pour ${name(team)} · patientez` };
+      }
+      return {
+        main: `${writer} ÉCRIT`,
+        sub: next
+          ? `pour ${name(team)}, puis ${encryptorFor(state.teams[next].players, round.number).toUpperCase()} pour ${name(next)}`
+          : `pour ${name(team)} · les autres détournent le regard`,
+      };
+    }
+    case "decode": {
+      if (state.settings.simultaneous) {
+        const left = viewer ? signalsToDecode(state, viewer) : [];
+        if (viewer && left.length === 0) return { main: "VERROUILLÉ", sub: "on attend l’autre équipe" };
+        if (viewer) {
+          return left[0] === viewer
+            ? { main: "DÉCODEZ VOTRE CODE", sub: "puis vous tenterez de percer le leur" }
+            : { main: `PERCEZ LE CODE ${name(left[0])}`, sub: "dernière étape de la manche" };
+        }
+        return { main: "ON DÉCODE", sub: "les deux équipes en même temps" };
+      }
+      const team = focus ?? viewer;
+      if (team && team !== state.active) return { main: `PERCER LE CODE ${name(state.active)}`, sub: `à ${name(team)} de tenter` };
+      return { main: `${name(state.active)} DÉCODE`, sub: "son propre code" };
+    }
+    case "reveal":
+      return { main: `LE CODE ${name(state.active)}`, sub: "révélation" };
+    case "tiebreak":
+      return { main: "DÉPARTAGE" };
+    default:
+      return { main: "FIN DE PARTIE" };
+  }
+}
+
+/** Alertes : une équipe à un point de gagner, ou de perdre. */
+function alerts(state: GameState, scores: Record<TeamId, { interceptions: number; miscommunications: number }>) {
+  const out: { team: TeamId; text: string; bad: boolean }[] = [];
+  if (state.phase === "over") return out;
+  for (const team of TEAM_IDS) {
+    const who = `${teamMark(team)} ${state.teams[team].name.toUpperCase()}`;
+    if (scores[team].miscommunications >= 1) out.push({ team, text: `${who} · UN RATÉ, C’EST PERDU`, bad: true });
+    if (scores[team].interceptions >= 1) out.push({ team, text: `${who} · UN CODE PERCÉ, C’EST GAGNÉ`, bad: false });
+  }
+  return out.slice(0, 2);
+}
+
+export function HeaderBar({
+  state,
+  label,
+  focus,
+  viewer,
+}: {
+  state: GameState;
+  label?: string;
+  focus?: TeamId;
+  viewer?: TeamId;
+}) {
   const round = currentRound(state).number;
   const scores = shownScores(state, useHudHold());
+  const status = statusLine(state, { focus, viewer, label });
   return (
     <header class="hud">
-      <div class="hud__top">
-        <span class="hud__title">SIGNAL//ZÉRO</span>
-        <span class="hud__round">
-          {label ?? `MANCHE ${String(round).padStart(2, "0")} / ${String(state.settings.maxRounds).padStart(2, "0")}`}
-        </span>
-      </div>
       <div class="hud__teams">
         {TEAM_IDS.map((team) => {
           const { name } = state.teams[team];
@@ -511,20 +582,38 @@ export function HeaderBar({ state, label, focus }: { state: GameState; label?: s
               data-tint={team}
               key={team}
               role="group"
-              aria-label={`${name} : ${interceptions} interception${interceptions > 1 ? "s" : ""} et ${miscommunications} malentendu${miscommunications > 1 ? "s" : ""} sur 2`}
+              aria-label={`${name} : ${interceptions} code${interceptions > 1 ? "s" : ""} percé${interceptions > 1 ? "s" : ""} sur 2, ${miscommunications} raté${miscommunications > 1 ? "s" : ""} sur 2`}
             >
               <span class="hud__name">
                 {teamMark(team)} {name.toUpperCase()}
               </span>
-              {/* Voyants : interceptions à la couleur de l’équipe, malentendus en rouge. */}
-              <span class="hud__lamps" aria-hidden="true">
+              {/* Voyants nommés : codes percés à la couleur de l’équipe, ratés en rouge. */}
+              <span class="hud__lamp-row" aria-hidden="true">
                 <Tokens count={interceptions} />
+                <i>PERCÉS</i>
+              </span>
+              <span class="hud__lamp-row hud__lamp-row--bad" aria-hidden="true">
                 <Tokens count={miscommunications} bad />
+                <i>RATÉS</i>
               </span>
             </div>
           );
         })}
       </div>
+      <p class="hud__state" role="status">
+        {state.phase !== "over" && (
+          <span class="hud__manche">
+            MANCHE {round}/{state.settings.maxRounds}
+          </span>
+        )}
+        {status.main}
+      </p>
+      {status.sub && <p class="hud__sub">{status.sub}</p>}
+      {alerts(state, scores).map((alert) => (
+        <p key={alert.text} class={`hud__alert${alert.bad ? " is-bad" : ""}`} data-tint={alert.team}>
+          {alert.text}
+        </p>
+      ))}
     </header>
   );
 }
@@ -561,15 +650,17 @@ export function roundSteps(state: GameState, viewer?: TeamId): { label: string; 
 }
 
 export function RoundSteps({ state, viewer }: { state: GameState; viewer?: TeamId }) {
+  // Quatre crans muets : les mots sont dans la ligne d’état, juste au-dessus.
   return (
     <ol class="steps" aria-label="Étapes de la manche">
       {roundSteps(state, viewer).map((step, i) => (
-        <li key={i} class={`steps__item is-${step.status}`} data-tint={step.team} aria-current={step.status === "now" ? "step" : undefined}>
-          <span>{["①", "②", "③", "④"][i]} {step.label}</span>
-          <span>
-            {teamMark(step.team)} {state.teams[step.team].name.toUpperCase()}
-          </span>
-        </li>
+        <li
+          key={i}
+          class={`steps__item is-${step.status}`}
+          data-tint={step.team}
+          aria-label={`${i + 1}. ${step.label.toLowerCase()} ${state.teams[step.team].name}`}
+          aria-current={step.status === "now" ? "step" : undefined}
+        />
       ))}
     </ol>
   );

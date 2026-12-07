@@ -725,7 +725,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
       <div class={`app-frame app-frame--game${fit ? " is-fit" : ""}`}>
         <div class="hud-row">
           <CarnetPull state={state} viewer={me}>
-            <HeaderBar state={state} label={state.phase === "tiebreak" ? "DÉPARTAGE" : undefined} focus={me} />
+            <HeaderBar state={state} label={state.phase === "tiebreak" ? "DÉPARTAGE" : undefined} focus={me} viewer={me} />
           </CarnetPull>
           <div class="hud-side">
             <button type="button" class="menu-btn" aria-label="Menu" onClick={() => setMenuOpen(true)}>

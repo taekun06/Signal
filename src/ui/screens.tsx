@@ -914,7 +914,7 @@ export function RevealScreen({
       )}
       <div class="screen__side">
         <p class="prompt">
-          &gt; RÉVÉLATION · SIGNAL <TeamTag team={active} state={state} />
+          &gt; LE CODE <TeamTag team={active} state={state} />
         </p>
         <div class="reveal__code">
           <span class="eyebrow">LE VRAI CODE ÉTAIT</span>
