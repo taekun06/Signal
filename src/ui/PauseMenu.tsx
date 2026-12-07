@@ -5,7 +5,18 @@ import { setSoundEnabled, soundEnabled } from "../fx/feedback";
 import { Button } from "./kit";
 
 /** Menu de pause d’une partie : réglages de l’écran et sortie. */
-export function PauseMenu({ onClose, onQuit, note }: { onClose: () => void; onQuit: () => void; note: string }) {
+export function PauseMenu({
+  onClose,
+  onQuit,
+  onBriefing,
+  note,
+}: {
+  onClose: () => void;
+  onQuit: () => void;
+  /** Revoir l’initiation (règles jouées sur le canal d’essai). */
+  onBriefing?: () => void;
+  note: string;
+}) {
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [sound, setSound] = useState(soundEnabled());
   const [shape, setShape] = useScreenShape();
@@ -18,6 +29,11 @@ export function PauseMenu({ onClose, onQuit, note }: { onClose: () => void; onQu
         {!confirmQuit ? (
           <>
             <Button onClick={onClose}>REPRENDRE</Button>
+            {onBriefing && (
+              <Button variant="ghost" onClick={onBriefing}>
+                REVOIR L’INITIATION
+              </Button>
+            )}
             <Button
               variant="ghost"
               onClick={() => {

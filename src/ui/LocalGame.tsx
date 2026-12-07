@@ -1,17 +1,44 @@
-import { useState } from "preact/hooks";
+import { useEffect, useState } from "preact/hooks";
 import { type TeamId, currentRound, encryptorFor, endOfRoundResult, otherTeam, pendingTeams } from "../game/rules";
 import { type LocalSave, randomSeed, useLocalGame } from "../net/localGame";
 import { Crt, HeaderBar, PowerCycle, RoundSteps, teamMark } from "./kit";
 import { CluesScreen, DecodeScreen, GameOverScreen, HandoffScreen, RevealScreen, TiebreakScreen } from "./screens";
+import { Briefing } from "./Briefing";
 import { CarnetPull } from "./Carnet";
+import { FirstGameProvider, markPlayed } from "./firstGame";
 import { PauseMenu } from "./PauseMenu";
 import { useToast } from "./toast";
 
 /** Partie à deux équipes sur un seul téléphone qu’on se passe. */
 export function LocalGame({ initial, onExit }: { initial: LocalSave; onExit: () => void }) {
-  const { state, holder, dispatch, setHolder } = useLocalGame(initial);
+  const { state, holder, firstGame, briefed, dispatch, setHolder, setFlags } = useLocalGame(initial);
   const [toastNode, toast] = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
+  // Initiation revue depuis le menu, en cours de partie.
+  const [replay, setReplay] = useState(false);
+  useEffect(() => {
+    if (state.phase === "over") markPlayed();
+  }, [state.phase]);
+
+  // Première partie : l’initiation passe avant tout, téléphone au milieu de la table.
+  if ((firstGame && !briefed && state.rounds.length === 1 && state.phase === "clues") || replay) {
+    return (
+      <Crt tint="A">
+        <div class="app-frame">
+          <PowerCycle id="briefing">
+            <Briefing
+              mode="one"
+              replay={replay}
+              onDone={() => {
+                if (replay) setReplay(false);
+                else setFlags({ briefed: true });
+              }}
+            />
+          </PowerCycle>
+        </div>
+      </Crt>
+    );
+  }
 
   const round = currentRound(state);
   const actor: TeamId | undefined = pendingTeams(state)[0];
@@ -91,6 +118,7 @@ export function LocalGame({ initial, onExit }: { initial: LocalSave; onExit: () 
   }
 
   return (
+    <FirstGameProvider value={{ on: firstGame, end: () => setFlags({ firstGame: false }) }}>
     <Crt tint={tint} tension={tension}>
       <div class={`app-frame app-frame--game${fit ? " is-fit" : ""}`}>
         <div class="hud-row">
@@ -111,9 +139,14 @@ export function LocalGame({ initial, onExit }: { initial: LocalSave; onExit: () 
             onClose={() => setMenuOpen(false)}
             onQuit={onExit}
             note="La partie est sauvegardée sur ce téléphone : tu pourras la reprendre depuis le menu."
+            onBriefing={() => {
+              setMenuOpen(false);
+              setReplay(true);
+            }}
           />
         )}
       </div>
     </Crt>
+    </FirstGameProvider>
   );
 }

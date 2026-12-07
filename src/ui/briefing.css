@@ -1,0 +1,391 @@
+/* ------------------------------------------------------------------------ */
+/* Initiation : six trames sur le canal d’essai                              */
+
+.brief {
+  gap: 12px;
+  min-height: 0;
+}
+
+.brief__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+/* Les six trames : une rangée de segments de phosphore, comme un vumètre. */
+.brief__meter {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brief__meter li {
+  display: grid;
+  gap: 4px;
+  min-width: 0;
+}
+
+.brief__meter i {
+  height: 4px;
+  background: var(--faint);
+  transition: background 0.3s, box-shadow 0.3s;
+}
+
+.brief__meter span {
+  overflow: hidden;
+  font: 400 12px/1 var(--display);
+  letter-spacing: 0.08em;
+  color: var(--faint);
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.brief__meter .is-done i {
+  background: var(--dim);
+}
+
+.brief__meter .is-now i {
+  background: var(--ph);
+  box-shadow: 0 0 8px var(--glow);
+  animation: brief-carrier 1.2s steps(2) infinite;
+}
+
+.brief__meter .is-now span {
+  color: var(--hi);
+}
+
+@keyframes brief-carrier {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+.brief__body {
+  position: relative;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  min-height: 0;
+  padding-top: 6px;
+  border-top: 1px solid var(--faint);
+}
+
+/* Le faisceau balaie la trame qui arrive, de haut en bas. */
+.brief__sweep {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+  background: var(--hi);
+  box-shadow: 0 0 18px 4px var(--glow);
+  opacity: 0;
+  pointer-events: none;
+  animation: brief-sweep 0.7s ease-in forwards;
+}
+
+@keyframes brief-sweep {
+  0% {
+    opacity: 0.9;
+    transform: translateY(0);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(min(60vh, 520px));
+  }
+}
+
+.brief__body > :not(.brief__sweep) {
+  animation: brief-in 0.5s ease-out both;
+}
+
+.brief__body > :nth-child(3) {
+  animation-delay: 0.08s;
+}
+.brief__body > :nth-child(4) {
+  animation-delay: 0.16s;
+}
+.brief__body > :nth-child(5) {
+  animation-delay: 0.24s;
+}
+.brief__body > :nth-child(n + 6) {
+  animation-delay: 0.32s;
+}
+
+@keyframes brief-in {
+  from {
+    opacity: 0;
+    filter: blur(2px) brightness(2);
+  }
+}
+
+.brief__title {
+  margin: 0;
+  font: 400 clamp(34px, 9.5vw, 50px) / 0.95 var(--display);
+  letter-spacing: 0.03em;
+  color: var(--hi);
+  text-shadow: var(--aberration), 0 0 14px var(--glow);
+}
+
+.brief__note {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  margin: 0;
+  padding: 8px 0 0;
+  border-top: 1px dashed var(--faint);
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.brief__note .pixel-icon {
+  margin-top: 1px;
+  color: var(--ph);
+}
+
+.brief__note--warn {
+  color: var(--hi);
+}
+
+.brief__code {
+  touch-action: none;
+}
+
+/* Chiffre, mot, puis l’indice qui s’écrit en face. */
+.brief__links {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.brief__links li {
+  display: grid;
+  grid-template-columns: 22px 30px minmax(0, 1fr) 34px minmax(0, 1.1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--faint);
+  animation: brief-in 0.4s ease-out both;
+  animation-delay: calc(0.4s + var(--i) * 0.7s);
+}
+
+.brief__links i {
+  font: 400 18px/1 var(--display);
+  font-style: normal;
+  color: var(--dim);
+}
+
+.brief__links b {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  background: var(--ph);
+  color: var(--bg);
+  font: 400 26px/1 var(--display);
+}
+
+.brief__word {
+  overflow: hidden;
+  font: 400 22px/1 var(--display);
+  letter-spacing: 0.05em;
+  color: var(--dim);
+  text-overflow: ellipsis;
+}
+
+.brief__arrow {
+  height: 1px;
+  background: linear-gradient(90deg, var(--faint), var(--ph));
+  position: relative;
+}
+
+.brief__arrow::after {
+  content: "";
+  position: absolute;
+  right: -1px;
+  top: -3px;
+  border: 3.5px solid transparent;
+  border-left: 6px solid var(--ph);
+  border-right: 0;
+}
+
+.brief__links em {
+  font: 400 26px/1 var(--display);
+  font-style: normal;
+  letter-spacing: 0.06em;
+  color: var(--hi);
+  text-shadow: 0 0 10px var(--glow);
+}
+
+.brief__ask {
+  margin: 0;
+  color: var(--hi);
+  font-size: 14px;
+}
+
+.brief__ask b {
+  font: 400 22px/1 var(--display);
+  letter-spacing: 0.06em;
+  color: var(--ph);
+  text-shadow: 0 0 10px var(--glow);
+}
+
+.brief__verdict {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px 12px;
+  align-items: center;
+  padding: 8px 0 8px 12px;
+  border-left: 4px solid var(--ph);
+  animation: brief-in 0.4s ease-out both;
+}
+
+.brief__verdict > b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 30px/1 var(--display);
+  letter-spacing: 0.05em;
+  color: var(--hi);
+}
+
+.brief__verdict p {
+  grid-column: 1 / -1;
+  margin: 0;
+  color: var(--dim);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.brief__verdict .linkish {
+  grid-column: 1 / -1;
+  justify-self: start;
+}
+
+.brief__verdict.is-bad {
+  border-left-color: var(--bad);
+}
+
+.brief__verdict.is-bad > b {
+  color: var(--bad);
+  text-shadow: 0 0 10px var(--bad-glow);
+}
+
+.brief__verdict.is-hit > b {
+  color: var(--ph);
+  text-shadow: var(--aberration), 0 0 14px var(--glow);
+}
+
+.brief__tokens {
+  display: grid;
+  gap: 0;
+}
+
+.brief__tokens .summary__row {
+  padding: 12px 0;
+  border-bottom: 1px solid var(--faint);
+}
+
+.brief__tokens .summary__row span:not(.summary__pips) {
+  display: grid;
+  gap: 3px;
+}
+
+.brief__tokens b {
+  font: 400 24px/1 var(--display);
+  letter-spacing: 0.08em;
+  color: var(--hi);
+}
+
+.brief__tokens small {
+  font-size: 12px;
+  letter-spacing: 0.02em;
+  color: var(--dim);
+}
+
+.brief__motto {
+  margin: 0;
+  font: 400 26px/1.1 var(--display);
+  letter-spacing: 0.04em;
+  color: var(--ph);
+  text-shadow: var(--aberration), 0 0 12px var(--glow);
+}
+
+.brief__foot {
+  display: grid;
+  gap: 8px;
+  padding-bottom: 2px;
+}
+
+.brief__nav {
+  display: flex;
+  justify-content: space-between;
+}
+
+/* Réglage « première partie » dans la mise en place. */
+.first-toggle {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 4px 12px;
+  align-items: center;
+  width: 100%;
+  padding: 10px 0;
+  border: 0;
+  border-top: 1px solid var(--faint);
+  border-bottom: 1px solid var(--faint);
+  background: none;
+  color: var(--hi);
+  text-align: left;
+}
+
+.first-toggle__box {
+  grid-row: span 2;
+  width: 26px;
+  height: 26px;
+  display: grid;
+  place-items: center;
+  border: 2px solid var(--ph);
+  font: 400 24px/1 var(--display);
+  color: var(--bg);
+}
+
+.first-toggle.is-on .first-toggle__box {
+  background: var(--ph);
+  box-shadow: 0 0 10px var(--glow);
+}
+
+.first-toggle__label {
+  font: 400 22px/1 var(--display);
+  letter-spacing: 0.08em;
+}
+
+.first-toggle small {
+  color: var(--dim);
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .brief__sweep,
+  .brief__meter .is-now i {
+    animation: none;
+  }
+  .brief__body > *,
+  .brief__links li,
+  .brief__verdict {
+    animation: none;
+  }
+}
+
+/* Guide en fin de partie : aligné à gauche malgré l’en-tête centré. */
+.victory__head .coach {
+  width: 100%;
+  text-align: left;
+}
