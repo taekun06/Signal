@@ -4,7 +4,7 @@ export type Phosphor = { r: number; g: number; b: number; hi: string };
 
 export const PHOSPHOR: Record<"A" | "B", Phosphor> = {
   A: { r: 255, g: 178, b: 63, hi: "#ffe3ae" },
-  B: { r: 61, g: 255, b: 126, hi: "#c6ffd8" },
+  B: { r: 88, g: 200, b: 255, hi: "#cdeeff" },
 };
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)").matches ?? false;

@@ -3,7 +3,7 @@ import { enableMotion, keepScreenOn, promptInstall, toggleFullscreen, useDevice 
 import { useGuide, useScreenShape } from "../fx/display";
 import { setFlipEnabled, useFlip } from "../fx/orientation";
 import { play, setSoundEnabled, soundEnabled, unlockAudio } from "../fx/feedback";
-import { type TeamId, MIN_PLAYERS, RuleError } from "../game/rules";
+import { type TeamId, MIN_PLAYERS, RuleError, TEAM_NAMES } from "../game/rules";
 import { WORDS } from "../game/words";
 import { cleanRoom } from "../net/link";
 import { type LocalSave, clearLocalGame, loadLocalGame, newLocalGame } from "../net/localGame";
@@ -153,7 +153,7 @@ function Menu({
         <span class="logo__slash">//</span>
         <span>ZÉRO</span>
       </h1>
-      <p class="eyebrow">TRANSMETTRE · DÉCODER · INTERCEPTER</p>
+      <p class="eyebrow">TRANSMETTRE · DÉCODER · CRAQUER</p>
       <nav class="menu__list">
         {inProgress && (
           <Button onClick={() => onResume(saved)}>
@@ -305,7 +305,7 @@ function loadSetup(): Record<TeamId, SetupTeam> {
   } catch {
     /* Réglages par défaut. */
   }
-  return { A: { name: "AMBRE", players: ["", ""] }, B: { name: "VERT", players: ["", ""] } };
+  return { A: { name: TEAM_NAMES.A, players: ["", ""] }, B: { name: TEAM_NAMES.B, players: ["", ""] } };
 }
 
 function Setup({ onBack, onStart }: { onBack: () => void; onStart: (save: LocalSave) => void }) {
@@ -380,22 +380,22 @@ function Rules({ onBack }: { onBack: () => void }) {
             qui évoquent les mots-clés correspondants.
           </p>
           <p>
-            Ensuite, pour chaque équipe à tour de rôle : les adversaires tentent d’intercepter le code, puis les coéquipiers du crypteur
+            Ensuite, pour chaque équipe à tour de rôle : les adversaires tentent de craquer le code, puis les coéquipiers du crypteur
             proposent le leur. Le code est alors révélé et les indices rejoignent le carnet.
           </p>
         </section>
         <section>
-          <h2>JETONS</h2>
+          <h2>SCORE</h2>
           <p>
-            Intercepter le code adverse rapporte un <b>jeton d’interception</b>. Se tromper sur son propre code coûte un{" "}
-            <b>jeton de malentendu</b>. Pas d’interception pendant la première manche.
+            Trouver le code adverse, c’est un <b>code craqué</b> pour son équipe. Se tromper sur son propre code, c’est un{" "}
+            <b>malentendu</b>. On ne craque rien pendant la première manche.
           </p>
         </section>
         <section>
           <h2>VICTOIRE</h2>
           <p>
-            Deux interceptions font gagner, deux malentendus font perdre. On vérifie à la fin de chaque manche. En cas d’égalité, ou
-            après la huitième manche, on compte interceptions moins malentendus. Si l’égalité persiste, chaque équipe tente de
+            Deux codes craqués font gagner, deux malentendus font perdre. On vérifie à la fin de chaque manche. En cas d’égalité, ou
+            après la huitième manche, on compte codes craqués moins malentendus. Si l’égalité persiste, chaque équipe tente de
             retrouver les mots adverses.
           </p>
         </section>

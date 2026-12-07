@@ -49,7 +49,7 @@ export function randomSeed(): number {
 }
 
 export function newLocalGame(config: GameConfig, firstGame = false): LocalSave {
-  const save: LocalSave = { state: createGame({ ...config, settings: { timerSeconds: 0 } }, randomSeed()), holder: null, firstGame };
+  const save: LocalSave = { state: createGame({ ...config, settings: { timerSeconds: 0, simultaneous: true } }, randomSeed()), holder: null, firstGame };
   persist(save);
   return save;
 }

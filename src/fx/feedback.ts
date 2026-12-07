@@ -132,7 +132,7 @@ export function play(sound: Sound): void {
   if (!enabled || !context) return;
   switch (sound) {
     // Indicatifs d’équipe : l’ambre sonne chaud et grave (triangle, quarte
-    // montante), le vert froid et aigu (sinus pincés, tierce qui retombe).
+    // montante), le bleu froid et aigu (sinus pincés, tierce qui retombe).
     case "callA":
       tone(196, 0, 0.16, "triangle", 0.07);
       tone(262, 0.14, 0.26, "triangle", 0.07);
@@ -271,7 +271,7 @@ let hum: { osc: OscillatorNode; gain: GainNode; air: GainNode; depth: GainNode }
 let heartbeat = 0;
 let tensionLevel = 0;
 // Le secteur ne ronfle pas pareil chez les deux équipes : 50 Hz pour l’ambre,
-// 60 Hz pour le vert. Le tube change de voix quand le téléphone change de main.
+// 60 Hz pour le bleu. Le tube change de voix quand le téléphone change de main.
 let humBase = 50;
 
 export function setHumTeam(team: "A" | "B"): void {

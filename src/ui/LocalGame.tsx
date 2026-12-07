@@ -5,6 +5,7 @@ import { Crt, HeaderBar, PowerCycle, RoundSteps, teamMark } from "./kit";
 import { CluesScreen, DecodeScreen, GameOverScreen, HandoffScreen, RevealScreen, TiebreakScreen } from "./screens";
 import { Briefing } from "./Briefing";
 import { CarnetPull } from "./Carnet";
+import { DuoDecode } from "./DuoDecode";
 import { FirstGameProvider, markPlayed } from "./firstGame";
 import { PauseMenu } from "./PauseMenu";
 import { useToast } from "./toast";
@@ -41,7 +42,10 @@ export function LocalGame({ initial, onExit }: { initial: LocalSave; onExit: () 
   }
 
   const round = currentRound(state);
-  const actor: TeamId | undefined = pendingTeams(state)[0];
+  // Décodage simultané : les deux équipes décodent en même temps, téléphone à
+  // plat au milieu, écran coupé en deux. Pas d’écran de passage.
+  const duo = state.phase === "decode" && !!state.settings.simultaneous;
+  const actor: TeamId | undefined = duo ? undefined : pendingTeams(state)[0];
   const task = actor ? `${actor}:${state.phase}:${round.number}:${state.active}` : null;
   // L’écran d’interception ne montre rien de secret : pas besoin de passage,
   // l’équipe qui intercepte prend le téléphone posé au milieu.
@@ -65,16 +69,16 @@ export function LocalGame({ initial, onExit }: { initial: LocalSave; onExit: () 
         : round.number >= state.settings.maxRounds - 1 || me.interceptions >= 1
           ? 1
           : 0;
-  const screenId = [state.phase, round.number, state.active, actor ?? "-", handoff ? "handoff" : "play"].join(":");
+  const screenId = [duo ? "duo" : "", state.phase, round.number, state.active, actor ?? "-", handoff ? "handoff" : "play"].join(":");
 
   const continueReveal = () => dispatch({ type: "continue", round: round.number, active: state.active });
   const endsGame = state.phase === "reveal" && state.active === "B" && endOfRoundResult(state) !== null;
   const revealLabel =
     state.active === "A" ? (
       <>
-        SIGNAL SUIVANT ▶
+        CODE SUIVANT ▶
         <small>
-          au tour de l’équipe {teamMark("B")} {state.teams.B.name.toUpperCase()}
+          {state.settings.simultaneous ? "celui" : "au tour"} de l’équipe {teamMark("B")} {state.teams.B.name.toUpperCase()}
         </small>
       </>
     ) : endsGame ? (
@@ -94,8 +98,21 @@ export function LocalGame({ initial, onExit }: { initial: LocalSave; onExit: () 
   // avec le clavier en bas, et passage du téléphone en plein écran.
   const fit = handoff || (actor !== undefined && state.phase === "clues");
 
+  if (duo) {
+    return (
+      <Crt tint="A" tension={tension}>
+        <div class="app-frame app-frame--duo">
+          <PowerCycle id={screenId}>
+            <DuoDecode state={state} dispatch={dispatch} toast={toast} />
+          </PowerCycle>
+          {toastNode}
+        </div>
+      </Crt>
+    );
+  }
+
   let content;
-  if (handoff) {
+  if (handoff && actor) {
     content = <HandoffScreen state={state} team={actor} onReady={() => setHolder(task)} />;
   } else if (actor && state.phase === "clues") {
     content = <CluesScreen state={state} team={actor} dispatch={dispatch} toast={toast} />;

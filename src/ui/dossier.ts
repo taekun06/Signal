@@ -10,12 +10,12 @@ const PAD = 72;
 
 const INK: Record<TeamId, { ph: string; hi: string; dim: string; glow: string }> = {
   A: { ph: "#ffb23f", hi: "#ffe3ae", dim: "#b88444", glow: "rgba(255,170,50,.55)" },
-  B: { ph: "#3dff7e", hi: "#c6ffd8", dim: "#4fae71", glow: "rgba(60,255,120,.5)" },
+  B: { ph: "#58c8ff", hi: "#cdeeff", dim: "#5b95b8", glow: "rgba(70,190,255,.5)" },
 };
 const STAMP = "#ff5a45";
 
 const REASONS: Record<string, string> = {
-  interceptions: "deux interceptions réussies",
+  interceptions: "deux codes craqués",
   miscommunications: "deux malentendus chez l’adversaire",
   points: "victoire aux points",
   tiebreak: "victoire au départage",
@@ -99,7 +99,7 @@ export async function renderDossier(state: GameState): Promise<HTMLCanvasElement
     ctx.fillStyle = ink.dim;
     ctx.textAlign = "right";
     ctx.fillText(
-      `${t.interceptions} interception${t.interceptions > 1 ? "s" : ""} · ${t.miscommunications} malentendu${t.miscommunications > 1 ? "s" : ""}`,
+      `${t.interceptions} code${t.interceptions > 1 ? "s" : ""} craqué${t.interceptions > 1 ? "s" : ""} · ${t.miscommunications} malentendu${t.miscommunications > 1 ? "s" : ""}`,
       W - PAD,
       y,
     );

@@ -31,7 +31,7 @@ function practiceState(): GameState {
 
 export type BriefingMode = "one" | "two";
 
-const TRAMES = ["MOTS", "CODE", "INDICES", "DÉCODAGE", "ÉCOUTE", "JETONS"];
+const TRAMES = ["MOTS", "CODE", "INDICES", "DÉCODAGE", "ÉCOUTE", "SCORE"];
 
 export function Briefing({ mode, replay = false, onDone }: { mode: BriefingMode; replay?: boolean; onDone: () => void }) {
   const [step, setStep] = useState(0);
@@ -51,9 +51,9 @@ export function Briefing({ mode, replay = false, onDone }: { mode: BriefingMode;
     <div class="screen brief">
       <header class="brief__head">
         <p class="prompt">&gt; INITIATION</p>
-        <span class="eyebrow">CANAL D’ESSAI · TRAME {String(step + 1).padStart(2, "0")}/{String(TRAMES.length).padStart(2, "0")}</span>
+        <span class="eyebrow">PARTIE D’ESSAI · ÉTAPE {String(step + 1).padStart(2, "0")}/{String(TRAMES.length).padStart(2, "0")}</span>
       </header>
-      <ol class="brief__meter" aria-label={`Trame ${step + 1} sur ${TRAMES.length}`}>
+      <ol class="brief__meter" aria-label={`Étape ${step + 1} sur ${TRAMES.length}`}>
         {TRAMES.map((name, index) => (
           <li key={name} class={index < step ? "is-done" : index === step ? "is-now" : ""}>
             <i />
@@ -74,7 +74,7 @@ export function Briefing({ mode, replay = false, onDone }: { mode: BriefingMode;
         <div class="brief__nav">
           {step > 0 ? (
             <button type="button" class="linkish" onClick={() => setStep(step - 1)}>
-              ◀ trame précédente
+              ◀ étape précédente
             </button>
           ) : (
             <span />
@@ -86,7 +86,7 @@ export function Briefing({ mode, replay = false, onDone }: { mode: BriefingMode;
           )}
         </div>
         <Button onClick={next} class="btn--big" sound={last ? "send" : "select"}>
-          {last ? (replay ? "REPRENDRE LA PARTIE ▶" : "COMMENCER LA PARTIE ▶") : "TRAME SUIVANTE ▶"}
+          {last ? (replay ? "REPRENDRE LA PARTIE ▶" : "COMMENCER LA PARTIE ▶") : "ÉTAPE SUIVANTE ▶"}
         </Button>
       </footer>
     </div>
@@ -245,8 +245,8 @@ function TrameDecode() {
           <CodeDigits code={guess} compare={SECOND.code} />
           <p>
             {right
-              ? "Votre équipe a retrouvé son code : aucun jeton perdu."
-              : `Le vrai code était ${SECOND.code.join("-")}. En partie, ça coûte un jeton de malentendu.`}
+              ? "Votre équipe a retrouvé son code : pas de malentendu."
+              : `Le vrai code était ${SECOND.code.join("-")}. En partie, ça compte comme un malentendu.`}
           </p>
           {!right && (
             <button
@@ -299,8 +299,8 @@ function TrameListen() {
           </b>
           <p>
             {right
-              ? "OCÉAN, HARPON, MOBY DICK : même colonne. Sans connaître le mot, l’adversaire peut percer votre code. C’est l’interception."
-              : "Regardez la colonne 1 : OCÉAN, HARPON… MOBY DICK y va tout droit. Sans connaître le mot, l’adversaire peut percer votre code : c’est l’interception."}
+              ? "OCÉAN, HARPON, MOBY DICK : même colonne. Sans connaître le mot, l’adversaire peut craquer votre code."
+              : "Regardez la colonne 1 : OCÉAN, HARPON… MOBY DICK y va tout droit. Sans connaître le mot, l’adversaire peut craquer votre code."}
           </p>
           {!right && (
             <button type="button" class="linkish" onClick={() => setColumn(null)}>
@@ -311,7 +311,7 @@ function TrameListen() {
       )}
       <p class="brief__note">
         <PixelIcon name="target" size={18} />
-        Les interceptions commencent à la manche 2. Rater ne coûte rien. Le carnet s’ouvre à tout moment en tirant le bandeau du haut.
+        On peut craquer à partir de la manche 2. Se tromper ne coûte rien. Le carnet s’ouvre à tout moment en tirant le bandeau du haut.
       </p>
     </>
   );
@@ -320,13 +320,13 @@ function TrameListen() {
 function TrameTokens() {
   return (
     <>
-      <Title text="DEUX JETONS DÉCIDENT" />
+      <Title text="DEUX VOYANTS DÉCIDENT" />
       <div class="brief__tokens">
         <div class="summary__row">
           <PixelIcon name="target" size={18} />
           <span>
-            <b>INTERCEPTIONS</b>
-            <small>deux réussies : victoire</small>
+            <b>CODES CRAQUÉS</b>
+            <small>deux codes adverses trouvés : victoire</small>
           </span>
           <span class="summary__pips">
             <i class="on" />
@@ -337,7 +337,7 @@ function TrameTokens() {
           <PixelIcon name="cross" size={18} />
           <span>
             <b>MALENTENDUS</b>
-            <small>deux ratés sur son propre code : défaite</small>
+            <small>deux erreurs sur son propre code : défaite</small>
           </span>
           <span class="summary__pips">
             <i class="on" />
@@ -346,7 +346,7 @@ function TrameTokens() {
         </div>
       </div>
       <p class="lead">
-        Les voyants en haut de l’écran comptent ces jetons. Au bout de huit manches sans vainqueur, on compte interceptions moins malentendus.
+        Les voyants en haut de l’écran les comptent. Au bout de huit manches sans vainqueur, on compte codes craqués moins malentendus.
       </p>
       <p class="brief__motto">
         <TypeText text="Clair pour les vôtres, flou pour les autres. Tout le jeu est là." delay={reducedMotion() ? 0 : 900} speed={40} cursor />

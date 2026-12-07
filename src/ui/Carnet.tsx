@@ -85,8 +85,6 @@ export function CarnetPull({ state, viewer, children }: { state: GameState; view
 }
 
 function Carnet({ state, viewer, onClose }: { state: GameState; viewer?: TeamId; onClose: () => void }) {
-  const [target, setTarget] = useState<TeamId>(viewer ? otherTeam(viewer) : "A");
-  const [notes, setNotes] = useState(() => loadNotes(state));
   const [closing, setClosing] = useState(false);
   const drag = useRef<{ y: number; id: number } | null>(null);
   const round = currentRound(state).number;
@@ -103,21 +101,6 @@ function Carnet({ state, viewer, onClose }: { state: GameState; viewer?: TeamId;
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
-
-  const columns = notebook(state, target);
-  const latest = Math.max(0, ...columns.flat().map((entry) => entry.round));
-  const noteId = viewer ? `${viewer}>${target}` : null;
-  const teamNotes = (noteId && notes[noteId]) || ["", "", "", ""];
-  const setNote = (index: number, value: string) => {
-    if (!noteId) return;
-    const next = { ...notes, [noteId]: teamNotes.map((note, i) => (i === index ? value : note)) };
-    setNotes(next);
-    try {
-      localStorage.setItem(notesKey(state), JSON.stringify(next));
-    } catch {
-      /* Non bloquant. */
-    }
-  };
 
   return (
     <div class={`carnet${closing ? " is-closing" : ""}`} onClick={close}>
@@ -149,66 +132,104 @@ function Carnet({ state, viewer, onClose }: { state: GameState; viewer?: TeamId;
             ▴ FERMER
           </button>
         </header>
-        <div class="carnet__tabs" role="tablist">
-          {TEAM_IDS.map((team) => (
-            <button
-              type="button"
-              role="tab"
-              key={team}
-              data-tint={team}
-              aria-selected={target === team}
-              onClick={() => {
-                play("key");
-                setTarget(team);
-              }}
-            >
-              {teamMark(team)} {state.teams[team].name.toUpperCase()}
-              {viewer && <small>{team === viewer ? "nos indices" : "à intercepter"}</small>}
-            </button>
-          ))}
-        </div>
-        <div class="carnet__grid" data-tint={target}>
-          {columns.map((entries, index) => (
-            <div class="carnet__col" key={`${target}-${index}`}>
-              <b class="carnet__num">{index + 1}</b>
-              {noteId && (
-                <input
-                  class="carnet__note"
-                  id={`carnet-note-${target}-${index}`}
-                  value={teamNotes[index]}
-                  maxLength={14}
-                  placeholder="hypothèse"
-                  autocomplete="off"
-                  spellcheck={false}
-                  aria-label={`Hypothèse pour le numéro ${index + 1}`}
-                  onInput={(event) => setNote(index, (event.currentTarget as HTMLInputElement).value)}
-                />
-              )}
-              <ul>
-                {entries.length === 0 && <li class="carnet__empty">—</li>}
-                {entries.map((entry) => {
-                  const age = latest - entry.round;
-                  return (
-                    <li
-                      key={`${entry.round}-${entry.clue}`}
-                      class={`carnet__ghost${entry.round === round ? " is-fresh" : ""}`}
-                      style={{ "--o": Math.max(0.3, 1 - age * 0.2).toFixed(2), "--b": `${(Math.min(age, 4) * 0.25).toFixed(2)}px` }}
-                    >
-                      <sup>{entry.round}</sup>
-                      {entry.clue}
-                    </li>
-                  );
-                })}
-              </ul>
-            </div>
-          ))}
-        </div>
-        <p class="carnet__hint">
-          {latest === 0
-            ? "Aucun signal révélé pour l’instant. Les indices s’y graveront à chaque révélation."
-            : "Les indices anciens pâlissent. Aucun mot-clé n’est affiché ici."}
-        </p>
+        <CarnetBody state={state} viewer={viewer} />
       </section>
     </div>
+  );
+}
+
+/**
+ * Contenu du carnet (onglets, colonnes, hypothèses). Sert dans le bandeau
+ * tiré vers le bas, et posé tel quel sur l’écran d’attente à deux téléphones.
+ */
+export function CarnetBody({ state, viewer }: { state: GameState; viewer?: TeamId }) {
+  const [target, setTarget] = useState<TeamId>(viewer ? otherTeam(viewer) : "A");
+  const [notes, setNotes] = useState(() => loadNotes(state));
+  const round = currentRound(state).number;
+  const columns = notebook(state, target);
+  const latest = Math.max(0, ...columns.flat().map((entry) => entry.round));
+  const noteId = viewer ? `${viewer}>${target}` : null;
+  const teamNotes = (noteId && notes[noteId]) || ["", "", "", ""];
+  const setNote = (index: number, value: string) => {
+    if (!noteId) return;
+    // Relit le stockage : le bandeau et l’écran d’attente partagent les notes.
+    const stored = loadNotes(state);
+    const next = {
+      ...stored,
+      [noteId]: teamNotes.map((note, i) => (i === index ? value : note)),
+    };
+    setNotes(next);
+    try {
+      localStorage.setItem(notesKey(state), JSON.stringify(next));
+    } catch {
+      /* Non bloquant. */
+    }
+  };
+
+  return (
+    <>
+      <div class="carnet__tabs" role="tablist">
+        {TEAM_IDS.map((team) => (
+          <button
+            type="button"
+            role="tab"
+            key={team}
+            data-tint={team}
+            aria-selected={target === team}
+            onClick={() => {
+              play("key");
+              setTarget(team);
+            }}
+          >
+            {teamMark(team)} {state.teams[team].name.toUpperCase()}
+            {viewer && <small>{team === viewer ? "nos indices" : "à craquer"}</small>}
+          </button>
+        ))}
+      </div>
+      <div class="carnet__grid" data-tint={target}>
+        {columns.map((entries, index) => (
+          <div class="carnet__col" key={`${target}-${index}`}>
+            <b class="carnet__num">{index + 1}</b>
+            {noteId && (
+              <input
+                class="carnet__note"
+                id={`carnet-note-${target}-${index}`}
+                value={teamNotes[index]}
+                maxLength={14}
+                placeholder="hypothèse"
+                autocomplete="off"
+                spellcheck={false}
+                aria-label={`Hypothèse pour le numéro ${index + 1}`}
+                onInput={(event) => setNote(index, (event.currentTarget as HTMLInputElement).value)}
+              />
+            )}
+            <ul>
+              {entries.length === 0 && <li class="carnet__empty">—</li>}
+              {entries.map((entry) => {
+                const age = latest - entry.round;
+                return (
+                  <li
+                    key={`${entry.round}-${entry.clue}`}
+                    class={`carnet__ghost${entry.round === round ? " is-fresh" : ""}`}
+                    style={{
+                      "--o": Math.max(0.3, 1 - age * 0.2).toFixed(2),
+                      "--b": `${(Math.min(age, 4) * 0.25).toFixed(2)}px`,
+                    }}
+                  >
+                    <sup>{entry.round}</sup>
+                    {entry.clue}
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        ))}
+      </div>
+      <p class="carnet__hint">
+        {latest === 0
+          ? "Aucun code révélé pour l’instant. Les indices s’y graveront à chaque révélation."
+          : "Les indices anciens pâlissent. Aucun mot-clé n’est affiché ici."}
+      </p>
+    </>
   );
 }
