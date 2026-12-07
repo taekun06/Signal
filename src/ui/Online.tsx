@@ -7,6 +7,7 @@ import { play, vibrate } from "../fx/feedback";
 import {
   type GameState,
   type TeamId,
+  DECODE_TIMER_SECONDS,
   RuleError,
   currentRound,
   endOfRoundResult,
@@ -14,6 +15,7 @@ import {
   otherTeam,
   pendingTeams,
   sanitizeConfig,
+  signalsToDecode,
 } from "../game/rules";
 import { cleanRoom, testLink } from "../net/link";
 import { randomSeed } from "../net/localGame";
@@ -27,7 +29,7 @@ import {
 } from "../net/onlineGame";
 import { PixelIcon } from "./icons";
 import { CarnetPull } from "./Carnet";
-import { Button, Countdown, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
+import { Button, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
 import { PauseMenu } from "./PauseMenu";
 import { Qr } from "./Qr";
 import { CluesScreen, DecodeScreen, GameOverScreen, HandoffScreen, RevealScreen, SummaryScreen, TiebreakScreen } from "./screens";
@@ -345,6 +347,10 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
     title = "MESSAGE PARTI";
     sub = `l’équipe ${otherName} chiffre le sien`;
     note = "Posez le téléphone au milieu de l’équipe : vous décoderez ensemble.";
+  } else if (state.phase === "decode" && state.settings.simultaneous) {
+    title = "RÉPONSES VERROUILLÉES";
+    sub = `l’équipe ${otherName} finit de décoder`;
+    note = "Les deux révélations suivront d’affilée.";
   } else if (state.phase === "decode" && state.active === team) {
     title = "EN ÉCOUTE";
     sub = `l’équipe ${otherName} tente d’intercepter votre signal`;
@@ -373,13 +379,73 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
           <h1 class="listen__title">
             <TypeText text={sub.toUpperCase()} speed={30} cursor />
           </h1>
-          {state.phase === "clues" && <Countdown deadline={state.clueDeadline} />}
         </div>
         <p class="handoff__warn" data-tint={team}>
           <PixelIcon name="eye" size={18} />
           {note}
         </p>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pression : l’autre équipe a fini, le compte à rebours tourne sur les deux
+// téléphones. La barre est à la couleur de l’équipe qui attend.
+
+function Pressure({ state, me }: { state: GameState; me: TeamId }) {
+  const deadline = state.phase === "clues" ? state.clueDeadline : state.phase === "decode" ? state.decodeDeadline ?? null : null;
+  const total = (state.phase === "clues" ? state.settings.timerSeconds : DECODE_TIMER_SECONDS) * 1000;
+  const pressured = pendingTeams(state).includes(me);
+  const [now, setNow] = useState(Date.now());
+  const lastSecond = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!deadline) return;
+    lastSecond.current = null;
+    if (pressured) {
+      play("alarm");
+      vibrate([60, 40, 60, 40, 200]);
+    }
+    const id = window.setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(id);
+  }, [deadline]);
+
+  const left = deadline ? Math.max(0, deadline - now) : 0;
+  const seconds = Math.ceil(left / 1000);
+  // Les dix dernières secondes s’égrènent, au son et sous les doigts.
+  useEffect(() => {
+    if (!deadline || !pressured || seconds > 10 || seconds === lastSecond.current) return;
+    lastSecond.current = seconds;
+    if (seconds > 0) {
+      play("tick");
+      vibrate(12);
+    }
+  }, [seconds]);
+
+  if (!deadline || state.phase === "over") return null;
+  const done = otherTeam(me);
+  const finished = pressured ? done : me;
+  const otherName = state.teams[done].name.toUpperCase();
+  const what = state.phase === "clues" ? "a transmis" : "a fini de décoder";
+  const label = pressured ? `${teamMark(done)} ${otherName} ${what.toUpperCase()}` : state.phase === "clues" ? "MESSAGE PARTI" : "RÉPONSES VERROUILLÉES";
+  const sub = pressured ? (state.phase === "clues" ? "transmets avant la fin" : "verrouillez avant la fin") : `${teamMark(done)} ${otherName} a encore`;
+  return (
+    <div
+      class={`pressure${pressured ? " is-pressured" : ""}${seconds <= 10 ? " is-urgent" : ""}`}
+      data-tint={finished}
+      role="timer"
+      aria-live={seconds <= 10 ? "assertive" : "off"}
+      style={{ "--p": total ? left / total : 0 }}
+    >
+      <span class="pressure__bar" aria-hidden="true" />
+      <span class="pressure__label">
+        {label}
+        <small>{sub}</small>
+      </span>
+      <b class="pressure__time">
+        0:{String(seconds).padStart(2, "0")}
+      </b>
     </div>
   );
 }
@@ -429,6 +495,8 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
 
   const round = currentRound(state);
   const myTurn = pendingTeams(state).includes(me);
+  // Les deux signaux de la manche se décodent d’affilée, à notre rythme.
+  const signal = signalsToDecode(state, me)[0];
   const transmission = round.transmissions[me];
   const task = `clues:${round.number}:${transmission.code.join("")}`;
   const handoff = state.phase === "clues" && myTurn && save.holder !== task;
@@ -462,7 +530,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
       "BILAN DE LA MANCHE ▶"
     );
 
-  const screenId = [state.seed, state.phase, round.number, state.active, myTurn ? "play" : "wait", handoff ? "handoff" : "", showSummary ? "summary" : ""].join(":");
+  const screenId = [state.seed, state.phase, round.number, state.active, signal ?? "-", myTurn ? "play" : "wait", handoff ? "handoff" : "", showSummary ? "summary" : ""].join(":");
   const fit = !showSummary && (handoff || state.phase === "clues" || (!myTurn && (state.phase === "decode" || state.phase === "tiebreak")));
 
   let content;
@@ -481,7 +549,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   } else if (myTurn && state.phase === "clues") {
     content = <CluesScreen state={state} team={me} dispatch={dispatch} toast={toast} />;
   } else if (myTurn && state.phase === "decode") {
-    content = <DecodeScreen state={state} team={me} dispatch={dispatch} toast={toast} announce />;
+    content = <DecodeScreen key={signal} state={state} team={me} dispatch={dispatch} toast={toast} announce signal={signal} />;
   } else if (myTurn && state.phase === "tiebreak") {
     content = <TiebreakScreen state={state} team={me} dispatch={dispatch} toast={toast} />;
   } else if (state.phase === "reveal") {
@@ -517,7 +585,8 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
             LIAISON PERDUE AVEC L’AUTRE TÉLÉPHONE · RECONNEXION…
           </p>
         )}
-        {state.phase !== "over" && state.phase !== "tiebreak" && !showSummary && <RoundSteps state={state} />}
+        {state.phase !== "over" && state.phase !== "tiebreak" && !showSummary && <RoundSteps state={state} viewer={me} />}
+        <Pressure state={state} me={me} />
         <PowerCycle id={screenId} offOn={handoff}>
           {content}
         </PowerCycle>

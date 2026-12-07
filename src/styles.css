@@ -2004,6 +2004,91 @@ button:disabled {
 }
 
 /* ------------------------------------------------------------------------ */
+/* Pression : l’autre équipe a fini, son phosphore grignote la ligne         */
+
+.pressure {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 0 9px;
+  border-bottom: 1px solid var(--faint);
+  overflow: hidden;
+}
+
+/* La trace qui se consume, de droite à gauche. */
+.pressure__bar {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  height: 4px;
+  width: 100%;
+  background: var(--ph);
+  box-shadow: 0 0 12px var(--glow);
+  transform-origin: left center;
+  transform: scaleX(var(--p, 0));
+  transition: transform 0.12s linear;
+}
+
+.pressure__label {
+  display: grid;
+  min-width: 0;
+  font: 400 19px/1.05 var(--display);
+  letter-spacing: 0.06em;
+  color: var(--hi);
+  text-shadow: 0 0 8px var(--glow);
+}
+
+.pressure__label small {
+  font: 400 11px/1.3 var(--mono);
+  letter-spacing: 0.04em;
+  color: var(--dim);
+  text-shadow: none;
+}
+
+.pressure__time {
+  font: 400 40px/1 var(--display);
+  color: var(--hi);
+  text-shadow: var(--aberration), 0 0 14px var(--glow);
+  font-variant-numeric: tabular-nums;
+}
+
+.pressure.is-pressured {
+  animation: pressure-in 0.5s steps(4) 1;
+}
+
+.pressure.is-pressured.is-urgent .pressure__time {
+  color: var(--bad);
+  text-shadow: 0 0 14px var(--bad-glow);
+  animation: blink 1s steps(1) infinite;
+}
+
+.pressure.is-pressured.is-urgent .pressure__bar {
+  background: var(--bad);
+  box-shadow: 0 0 12px var(--bad-glow);
+}
+
+@keyframes pressure-in {
+  0%,
+  50% {
+    opacity: 0;
+  }
+  25%,
+  75% {
+    opacity: 1;
+    transform: translateX(-3px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pressure,
+  .pressure__time {
+    animation: none !important;
+  }
+}
+
+/* ------------------------------------------------------------------------ */
 /* Révélation                                                                */
 
 .reveal__code {

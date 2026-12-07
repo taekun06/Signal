@@ -12,6 +12,7 @@ import {
   notebook,
   otherTeam,
   pendingTeams,
+  signalsToDecode,
   RuleError,
   tiebreakScore,
 } from "./rules";
@@ -258,5 +259,88 @@ describe("fin de partie", () => {
     expect(next.teams.A.players).toEqual(state.teams.A.players);
     expect(next.rounds).toHaveLength(1);
     expect(next.teams.A.interceptions).toBe(0);
+  });
+});
+
+describe("deux téléphones : les deux signaux d’affilée", () => {
+  const simultaneous = { ...config, settings: { timerSeconds: 0, simultaneous: true } };
+  const guess = (state: GameState, team: TeamId, active: TeamId, right: boolean): GameState => {
+    const code = currentRound(state).transmissions[active].code;
+    return applyAction(state, { type: "submitGuess", team, guess: right ? code : wrongCode(code), round: currentRound(state).number, active });
+  };
+  const sendClues = (state: GameState) => {
+    state = applyAction(state, { type: "submitClues", team: "A", clues: freshClues(), now: 0 });
+    return applyAction(state, { type: "submitClues", team: "B", clues: freshClues(), now: 0 });
+  };
+  /** Manche 1 jouée sans erreur : chacun décode son signal, deux révélations. */
+  const firstRound = (seed: number) => {
+    let state = sendClues(createGame(simultaneous, seed));
+    state = guess(state, "A", "A", true);
+    state = guess(state, "B", "B", true);
+    state = applyAction(state, { type: "continue", round: 1, active: "A" });
+    return applyAction(state, { type: "continue", round: 1, active: "B" });
+  };
+
+  it("chaque équipe décode à son rythme, sans attendre l’autre", () => {
+    let state = sendClues(firstRound(50));
+    expect(currentRound(state).number).toBe(2);
+    expect(state.phase).toBe("decode");
+    expect(signalsToDecode(state, "A")).toEqual(["A", "B"]);
+    expect(signalsToDecode(state, "B")).toEqual(["A", "B"]);
+    // L’équipe vert va plus vite : elle intercepte l’ambre et décode le sien.
+    state = guess(state, "B", "A", true);
+    state = guess(state, "B", "B", true);
+    expect(pendingTeams(state)).toEqual(["A"]);
+    expect(state.phase).toBe("decode");
+    // Rien n’est révélé ni compté tant que l’ambre n’a pas fini.
+    expect(state.teams.B.interceptions).toBe(0);
+    expect(currentRound(state).transmissions.A.revealed).toBe(false);
+    state = guess(state, "A", "A", false);
+    state = guess(state, "A", "B", false);
+    expect(state.phase).toBe("reveal");
+    expect(state.active).toBe("A");
+    expect(state.teams.A.miscommunications).toBe(1);
+    expect(state.teams.B.interceptions).toBe(1);
+    expect(currentRound(state).transmissions.B.revealed).toBe(false);
+    // Le signal vert se révèle juste après, sans nouveau décodage.
+    state = applyAction(state, { type: "continue", round: 2, active: "A" });
+    expect(state.phase).toBe("reveal");
+    expect(state.active).toBe("B");
+    expect(currentRound(state).transmissions.B.revealed).toBe(true);
+    expect(state.teams.B.miscommunications).toBe(0);
+    state = applyAction(state, { type: "continue", round: 2, active: "B" });
+    expect(currentRound(state).number).toBe(3);
+    expect(state.phase).toBe("clues");
+  });
+
+  it("manche 1 : seulement son propre signal", () => {
+    let state = sendClues(createGame(simultaneous, 51));
+    expect(signalsToDecode(state, "A")).toEqual(["A"]);
+    state = guess(state, "B", "B", true);
+    expect(pendingTeams(state)).toEqual(["A"]);
+    state = guess(state, "A", "A", true);
+    expect(state.phase).toBe("reveal");
+  });
+
+  it("une réponse rejouée ne compte qu’une fois", () => {
+    let state = sendClues(firstRound(52));
+    state = guess(state, "B", "A", true);
+    const again = guess(state, "B", "A", false);
+    expect(again).toBe(state);
+  });
+
+  it("une équipe a fini : l’autre a 40 secondes, puis sa réponse part d’office", () => {
+    const timed = { ...config, settings: { timerSeconds: 30, simultaneous: true } };
+    let state = createGame(timed, 53);
+    state = applyAction(state, { type: "submitClues", team: "A", clues: freshClues(), now: 0 });
+    state = applyAction(state, { type: "submitClues", team: "B", clues: freshClues(), now: 1000 });
+    const code = (team: TeamId) => currentRound(state).transmissions[team].code;
+    state = applyAction(state, { type: "submitGuess", team: "B", guess: code("B"), round: 1, active: "B", now: 5000 });
+    expect(state.decodeDeadline).toBe(45000);
+    // Trop tôt pour forcer.
+    expect(() => applyAction(state, { type: "submitGuess", team: "A", guess: code("A"), round: 1, active: "A", now: 6000, force: true })).toThrow(RuleError);
+    state = applyAction(state, { type: "submitGuess", team: "A", guess: code("A"), round: 1, active: "A", now: 45000, force: true });
+    expect(state.phase).toBe("reveal");
+    expect(state.decodeDeadline).toBeNull();
   });
 });

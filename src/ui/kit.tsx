@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "preact/hooks";
 import { PHOSPHOR, runScramble } from "../fx/canvasFx";
 import { supportsWarp, useGuide, useImmersion, useScreenShape } from "../fx/display";
 import { play, screenLoad, setHumTeam, setTension, vibrate } from "../fx/feedback";
-import { type GameState, type TeamId, TEAM_IDS, currentRound, interceptionAllowed, otherTeam, sameCode } from "../game/rules";
+import { type GameState, type TeamId, TEAM_IDS, currentRound, interceptionAllowed, otherTeam, sameCode, signalsToDecode } from "../game/rules";
 
 export type Tint = TeamId;
 
@@ -528,7 +528,7 @@ export function HeaderBar({ state, label, focus }: { state: GameState; label?: s
 type StepStatus = "done" | "now" | "todo";
 
 /** Les quatre temps d’une manche : indices des deux équipes, puis leurs deux signaux. */
-export function roundSteps(state: GameState): { label: string; team: TeamId; status: StepStatus }[] {
+export function roundSteps(state: GameState, viewer?: TeamId): { label: string; team: TeamId; status: StepStatus }[] {
   const round = currentRound(state);
   const base: { label: string; team: TeamId }[] = [
     { label: "INDICES", team: "A" },
@@ -541,6 +541,11 @@ export function roundSteps(state: GameState): { label: string; team: TeamId; sta
   if (state.phase === "clues") {
     done = [!!round.transmissions.A.clues, !!round.transmissions.B.clues, false, false];
     now = done.indexOf(false);
+  } else if (state.phase === "decode" && state.settings.simultaneous && viewer) {
+    // Deux téléphones : chaque équipe avance seule dans les deux signaux.
+    const left = signalsToDecode(state, viewer);
+    done = [true, true, !left.includes("A"), !left.includes("B")];
+    now = left.length ? (left[0] === "A" ? 2 : 3) : -1;
   } else if (state.phase === "decode" || state.phase === "reveal") {
     const index = state.active === "A" ? 2 : 3;
     done = base.map((_, i) => i < index || (i === index && state.phase === "reveal"));
@@ -551,10 +556,10 @@ export function roundSteps(state: GameState): { label: string; team: TeamId; sta
   return base.map((step, i) => ({ ...step, status: i === now && !done[i] ? "now" : done[i] ? "done" : i === now ? "now" : "todo" }));
 }
 
-export function RoundSteps({ state }: { state: GameState }) {
+export function RoundSteps({ state, viewer }: { state: GameState; viewer?: TeamId }) {
   return (
     <ol class="steps" aria-label="Étapes de la manche">
-      {roundSteps(state).map((step, i) => (
+      {roundSteps(state, viewer).map((step, i) => (
         <li key={i} class={`steps__item is-${step.status}`} data-tint={step.team} aria-current={step.status === "now" ? "step" : undefined}>
           <span>{["①", "②", "③", "④"][i]} {step.label}</span>
           <span>

@@ -338,7 +338,7 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
           <p class="prompt">
             &gt; CRYPTEUR : <TypeText text={transmission.encryptor.toUpperCase()} speed={60} cursor />
           </p>
-          <Countdown deadline={state.clueDeadline} />
+          {!state.settings.simultaneous && <Countdown deadline={state.clueDeadline} />}
           <button type="button" class="linkish clues__kb-switch" onClick={() => setKeyboard(retro ? "native" : "retro")}>
             {retro ? "⌨ clavier du téléphone" : "⌨ clavier rétro"}
           </button>
@@ -577,9 +577,17 @@ function TransmitView({
 // ---------------------------------------------------------------------------
 // Décodage allié ou interception
 
-export function DecodeScreen({ state, team, dispatch, toast, announce = false }: ScreenProps & { announce?: boolean }) {
+export function DecodeScreen({
+  state,
+  team,
+  dispatch,
+  toast,
+  announce = false,
+  signal,
+}: ScreenProps & { announce?: boolean; signal?: TeamId }) {
   const round = currentRound(state);
-  const active = state.active;
+  // Deux téléphones : le signal à traiter n’est pas forcément celui « en cours ».
+  const active = signal ?? state.active;
   const own = team === active;
   const transmission = round.transmissions[active];
   const [guess, setGuess] = useState<(number | null)[]>([null, null, null]);
@@ -619,11 +627,32 @@ export function DecodeScreen({ state, team, dispatch, toast, announce = false }:
   };
 
   const lock = () => {
-    if (attempt(() => dispatch({ type: "submitGuess", team, guess: guess as number[], round: round.number, active }), toast)) {
+    if (attempt(() => dispatch({ type: "submitGuess", team, guess: guess as number[], round: round.number, active, now: Date.now() }), toast)) {
       play("lock");
       vibrate(40);
     }
   };
+
+  // Temps écoulé (deux téléphones) : la réponse part telle quelle, les cases
+  // vides prennent les chiffres qui restent.
+  const guessRef = useRef(guess);
+  guessRef.current = guess;
+  useEffect(() => {
+    const deadline = state.decodeDeadline;
+    if (!deadline) return;
+    const id = window.setTimeout(() => {
+      const current = guessRef.current;
+      const left = [1, 2, 3, 4].filter((digit) => !current.includes(digit));
+      const forced = current.map((digit) => digit ?? left.shift()!) as number[];
+      play("alarm");
+      vibrate([80, 40, 80]);
+      attempt(
+        () => dispatch({ type: "submitGuess", team, guess: forced, round: round.number, active, now: Math.max(Date.now(), deadline), force: true }),
+        toast,
+      );
+    }, Math.max(0, deadline - Date.now()) + 50);
+    return () => clearTimeout(id);
+  }, [state.decodeDeadline, active]);
 
   // Poser le téléphone écran contre la table verrouille la réponse.
   const flip = useFlipGesture({

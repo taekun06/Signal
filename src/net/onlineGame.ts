@@ -122,6 +122,10 @@ function allowed(action: Action, team: TeamId, state: GameState): boolean {
 
 /** Heure de l’hôte pour le sablier ; un sablier écoulé chez l’invité fait foi. */
 function stamp(action: Action, state: GameState): Action {
+  if (action.type === "submitGuess") {
+    const now = action.force ? Math.max(Date.now(), state.decodeDeadline ?? 0) : Date.now();
+    return { ...action, now };
+  }
   if (action.type !== "submitClues") return action;
   const now = action.force ? Math.max(Date.now(), state.clueDeadline ?? 0) : Date.now();
   return { ...action, now };
@@ -292,7 +296,7 @@ export class OnlineSession {
   start() {
     const { me, opponent, timer } = this.save;
     if (this.save.role !== "host" || !opponent) return;
-    const state = createGame({ teams: { A: me, B: opponent }, settings: { timerSeconds: timer ? 30 : 0 } }, randomSeed());
+    const state = createGame({ teams: { A: me, B: opponent }, settings: { timerSeconds: timer ? 30 : 0, simultaneous: true } }, randomSeed());
     this.update({ state, holder: null });
     this.sync();
   }
