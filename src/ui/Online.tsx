@@ -25,6 +25,8 @@ import {
   newOnlineSave,
   useOnlineSession,
 } from "../net/onlineGame";
+import { Briefing, FirstGameToggle } from "./Briefing";
+import { FirstGameProvider, hasPlayedBefore, markPlayed } from "./firstGame";
 import { PixelIcon } from "./icons";
 import { CarnetPull } from "./Carnet";
 import { Button, Countdown, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
@@ -66,6 +68,8 @@ export function OnlineSetup({ room, onBack, onReady }: { room?: string; onBack: 
   const [mode, setMode] = useState<Mode>(room ? "join" : "choose");
   const [code, setCode] = useState(room ?? "");
   const [team, setTeam] = useState(loadTeam);
+  // Chaque équipe choisit pour elle : l’initiation se joue sur son téléphone.
+  const [firstGame, setFirstGame] = useState(() => !hasPlayedBefore());
   const [toastNode, toast] = useToast();
   const tint: TeamId = mode === "join" ? "B" : "A";
 
@@ -80,7 +84,7 @@ export function OnlineSetup({ room, onBack, onReady }: { room?: string; onBack: 
         /* Non bloquant. */
       }
       play("send");
-      onReady(newOnlineSave(mode === "host" ? "host" : "guest", config, mode === "join" ? code : undefined));
+      onReady(newOnlineSave(mode === "host" ? "host" : "guest", config, mode === "join" ? code : undefined, firstGame));
     } catch (error) {
       if (!(error instanceof RuleError)) throw error;
       play("error");
@@ -137,6 +141,7 @@ export function OnlineSetup({ room, onBack, onReady }: { room?: string; onBack: 
           onChange={(patch) => setTeam({ ...team, ...patch })}
         />
       </div>
+      <FirstGameToggle value={firstGame} onChange={setFirstGame} />
       <div class="actions">
         <Button variant="ghost" onClick={() => (room ? onBack() : setMode("choose"))}>
           ◀ RETOUR
@@ -190,7 +195,7 @@ function useLinkFeedback(status: LinkStatus) {
 // ---------------------------------------------------------------------------
 // Salle d’attente
 
-function Lobby({ session, onLeave }: { session: OnlineSession; onLeave: () => void }) {
+function Lobby({ session, onLeave, onBriefing }: { session: OnlineSession; onLeave: () => void; onBriefing: () => void }) {
   const { save, status } = session;
   const host = save.role === "host";
   const ready = host && status === "online" && !!save.opponent;
@@ -270,6 +275,15 @@ function Lobby({ session, onLeave }: { session: OnlineSession; onLeave: () => vo
           </div>
         )}
       </div>
+      {save.firstGame && (
+        <button type="button" class="first-toggle is-on lobby__brief" onClick={onBriefing}>
+          <span class="first-toggle__box" aria-hidden="true">
+            ▶
+          </span>
+          <span class="first-toggle__label">{save.briefed ? "REVOIR L’INITIATION" : "INITIATION · EN ATTENDANT"}</span>
+          <small>Deux minutes pour apprendre à jouer pendant que l’autre téléphone se branche.</small>
+        </button>
+      )}
       <div class="lobby__timer">
         {host ? (
           <button type="button" class="linkish" onClick={() => session.setTimer(!save.timer)}>
@@ -393,7 +407,18 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   const [toastNode, toast] = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const [summary, setSummary] = useState<number | null>(null);
+  // Initiation ouverte depuis la salle d’attente ou le menu de la partie.
+  const [replay, setReplay] = useState(false);
   useLinkFeedback(status);
+  // Fin de partie : ce téléphone a servi. Revanche (lancée d’un côté ou de
+  // l’autre) : ce n’est plus une première partie.
+  const lastPhase = useRef(save.state?.phase);
+  useEffect(() => {
+    const phase = save.state?.phase;
+    if (phase === "over") markPlayed();
+    else if (lastPhase.current === "over" && save.firstGame) session.setFirstGame({ firstGame: false });
+    lastPhase.current = phase;
+  }, [save.state?.phase]);
 
   // Refus de l’hôte (rare : les deux téléphones ont agi en même temps).
   useEffect(() => {
@@ -411,6 +436,28 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   const state = save.state;
   const me = save.team;
 
+  // Première partie : l’initiation passe avant la première manche, si elle
+  // n’a pas déjà été vue dans la salle d’attente.
+  const mustBrief = !!save.firstGame && !save.briefed && !!state && state.rounds.length === 1 && state.phase === "clues";
+  if (replay || mustBrief) {
+    return (
+      <Crt tint={me}>
+        <div class="app-frame">
+          <PowerCycle id="briefing">
+            <Briefing
+              mode="two"
+              replay={replay && !!state}
+              onDone={() => {
+                setReplay(false);
+                session.setFirstGame({ briefed: true });
+              }}
+            />
+          </PowerCycle>
+        </div>
+      </Crt>
+    );
+  }
+
   if (!state) {
     return (
       <Crt tint={me}>
@@ -419,7 +466,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
             <LinkLed status={status} />
           </div>
           <PowerCycle id="lobby">
-            <Lobby session={session} onLeave={leave} />
+            <Lobby session={session} onLeave={leave} onBriefing={() => setReplay(true)} />
           </PowerCycle>
           {toastNode}
         </div>
@@ -499,6 +546,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   }
 
   return (
+    <FirstGameProvider value={{ on: !!save.firstGame, end: () => session.setFirstGame({ firstGame: false }) }}>
     <Crt tint={me} tension={tension}>
       <div class={`app-frame app-frame--game${fit ? " is-fit" : ""}`}>
         <div class="hud-row">
@@ -527,9 +575,14 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
             onClose={() => setMenuOpen(false)}
             onQuit={onExit}
             note={`Partie sauvegardée sur ce téléphone (canal ${save.room}) : tu pourras la reprendre depuis le menu.`}
+            onBriefing={() => {
+              setMenuOpen(false);
+              setReplay(true);
+            }}
           />
         )}
       </div>
     </Crt>
+    </FirstGameProvider>
   );
 }
