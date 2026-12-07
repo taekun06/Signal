@@ -7,6 +7,7 @@ import { play, vibrate } from "../fx/feedback";
 import {
   type GameState,
   type TeamId,
+  DECODE_TIMER_SECONDS,
   RuleError,
   currentRound,
   endOfRoundResult,
@@ -28,7 +29,7 @@ import {
 } from "../net/onlineGame";
 import { PixelIcon } from "./icons";
 import { CarnetPull } from "./Carnet";
-import { Button, Countdown, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
+import { Button, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
 import { PauseMenu } from "./PauseMenu";
 import { Qr } from "./Qr";
 import { CluesScreen, DecodeScreen, GameOverScreen, HandoffScreen, RevealScreen, SummaryScreen, TiebreakScreen } from "./screens";
@@ -378,13 +379,73 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
           <h1 class="listen__title">
             <TypeText text={sub.toUpperCase()} speed={30} cursor />
           </h1>
-          {state.phase === "clues" && <Countdown deadline={state.clueDeadline} />}
         </div>
         <p class="handoff__warn" data-tint={team}>
           <PixelIcon name="eye" size={18} />
           {note}
         </p>
       </div>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Pression : l’autre équipe a fini, le compte à rebours tourne sur les deux
+// téléphones. La barre est à la couleur de l’équipe qui attend.
+
+function Pressure({ state, me }: { state: GameState; me: TeamId }) {
+  const deadline = state.phase === "clues" ? state.clueDeadline : state.phase === "decode" ? state.decodeDeadline ?? null : null;
+  const total = (state.phase === "clues" ? state.settings.timerSeconds : DECODE_TIMER_SECONDS) * 1000;
+  const pressured = pendingTeams(state).includes(me);
+  const [now, setNow] = useState(Date.now());
+  const lastSecond = useRef<number | null>(null);
+
+  useEffect(() => {
+    if (!deadline) return;
+    lastSecond.current = null;
+    if (pressured) {
+      play("alarm");
+      vibrate([60, 40, 60, 40, 200]);
+    }
+    const id = window.setInterval(() => setNow(Date.now()), 100);
+    return () => clearInterval(id);
+  }, [deadline]);
+
+  const left = deadline ? Math.max(0, deadline - now) : 0;
+  const seconds = Math.ceil(left / 1000);
+  // Les dix dernières secondes s’égrènent, au son et sous les doigts.
+  useEffect(() => {
+    if (!deadline || !pressured || seconds > 10 || seconds === lastSecond.current) return;
+    lastSecond.current = seconds;
+    if (seconds > 0) {
+      play("tick");
+      vibrate(12);
+    }
+  }, [seconds]);
+
+  if (!deadline || state.phase === "over") return null;
+  const done = otherTeam(me);
+  const finished = pressured ? done : me;
+  const otherName = state.teams[done].name.toUpperCase();
+  const what = state.phase === "clues" ? "a transmis" : "a fini de décoder";
+  const label = pressured ? `${teamMark(done)} ${otherName} ${what.toUpperCase()}` : state.phase === "clues" ? "MESSAGE PARTI" : "RÉPONSES VERROUILLÉES";
+  const sub = pressured ? (state.phase === "clues" ? "transmets avant la fin" : "verrouillez avant la fin") : `${teamMark(done)} ${otherName} a encore`;
+  return (
+    <div
+      class={`pressure${pressured ? " is-pressured" : ""}${seconds <= 10 ? " is-urgent" : ""}`}
+      data-tint={finished}
+      role="timer"
+      aria-live={seconds <= 10 ? "assertive" : "off"}
+      style={{ "--p": total ? left / total : 0 }}
+    >
+      <span class="pressure__bar" aria-hidden="true" />
+      <span class="pressure__label">
+        {label}
+        <small>{sub}</small>
+      </span>
+      <b class="pressure__time">
+        0:{String(seconds).padStart(2, "0")}
+      </b>
     </div>
   );
 }
@@ -525,6 +586,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
           </p>
         )}
         {state.phase !== "over" && state.phase !== "tiebreak" && !showSummary && <RoundSteps state={state} viewer={me} />}
+        <Pressure state={state} me={me} />
         <PowerCycle id={screenId} offOn={handoff}>
           {content}
         </PowerCycle>

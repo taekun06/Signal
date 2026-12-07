@@ -65,6 +65,11 @@ export interface GameState {
   /** Équipe dont la transmission est en cours de décodage ou de révélation. */
   active: TeamId;
   clueDeadline: number | null;
+  /**
+   * Deux téléphones : quand une équipe a fini de décoder, l’autre a jusqu’à
+   * cette heure pour verrouiller ses réponses.
+   */
+  decodeDeadline?: number | null;
   tiebreak: Record<TeamId, string[] | null> | null;
   result: GameResult | null;
 }
@@ -79,6 +84,8 @@ export interface GameConfig {
   settings?: Partial<Settings>;
 }
 
+/** Temps laissé à l’équipe qui décode encore quand l’autre a fini (deux signaux). */
+export const DECODE_TIMER_SECONDS = 60;
 export const DEFAULT_SETTINGS: Settings = { timerSeconds: 30, maxRounds: 8 };
 export const MIN_PLAYERS = 2;
 export const MAX_CLUE_LENGTH = 32;
@@ -276,7 +283,7 @@ export function createGame(config: GameConfig, seed: number): GameState {
 
 export type Action =
   | { type: "submitClues"; team: TeamId; clues: string[]; now: number; force?: boolean }
-  | { type: "submitGuess"; team: TeamId; guess: number[]; round: number; active: TeamId }
+  | { type: "submitGuess"; team: TeamId; guess: number[]; round: number; active: TeamId; now?: number; force?: boolean }
   | { type: "continue"; round: number; active: TeamId }
   | { type: "submitTiebreak"; team: TeamId; guesses: string[] }
   | { type: "rematch"; seed: number };
@@ -345,6 +352,9 @@ function submitGuess(state: GameState, action: Extract<Action, { type: "submitGu
     return state; // Action périmée (déjà résolue sur l’autre appareil).
   }
   if (!isValidCode(action.guess)) throw new RuleError("Composez un code de trois chiffres différents.");
+  if (action.force && (!state.decodeDeadline || (action.now ?? 0) < state.decodeDeadline)) {
+    throw new RuleError("Le temps n’est pas encore écoulé.");
+  }
   const own = action.team === action.active;
   if (!own && !interceptionAllowed(state)) throw new RuleError("Pas d’interception pendant la première manche.");
 
@@ -360,10 +370,15 @@ function submitGuess(state: GameState, action: Extract<Action, { type: "submitGu
 
   if (simultaneous) {
     // Les deux signaux sont décodés : on révèle l’ambre, le vert suivra.
-    if (pendingTeams(next).length === 0) {
+    const waiting = pendingTeams(next);
+    if (waiting.length === 0) {
       next.active = "A";
       next.phase = "reveal";
+      next.decodeDeadline = null;
       resolve(next, "A");
+    } else if (waiting.length === 1 && !next.decodeDeadline && next.settings.timerSeconds > 0 && action.now !== undefined) {
+      // Une équipe a fini : le compte à rebours tombe sur l’autre.
+      next.decodeDeadline = action.now + DECODE_TIMER_SECONDS * 1000;
     }
     return next;
   }
@@ -428,6 +443,7 @@ function continueGame(state: GameState, action: Extract<Action, { type: "continu
   next.phase = "clues";
   next.active = "A";
   next.clueDeadline = null;
+  next.decodeDeadline = null;
   return next;
 }
 

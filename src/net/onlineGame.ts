@@ -122,6 +122,10 @@ function allowed(action: Action, team: TeamId, state: GameState): boolean {
 
 /** Heure de l’hôte pour le sablier ; un sablier écoulé chez l’invité fait foi. */
 function stamp(action: Action, state: GameState): Action {
+  if (action.type === "submitGuess") {
+    const now = action.force ? Math.max(Date.now(), state.decodeDeadline ?? 0) : Date.now();
+    return { ...action, now };
+  }
   if (action.type !== "submitClues") return action;
   const now = action.force ? Math.max(Date.now(), state.clueDeadline ?? 0) : Date.now();
   return { ...action, now };
