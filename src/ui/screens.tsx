@@ -22,6 +22,7 @@ import { type KeyboardInput, RetroKeyboard } from "./keyboard";
 import { Button, Coach, Countdown, holdHud, LETTERS, Panel, TeamTag, TypeText, reducedMotion, teamMark } from "./kit";
 import { CodeDigits, GuessPicker, KeywordGrid, MechanicalCode, Notebook, dragClue, place } from "./widgets";
 import { dossierBlob, renderDossier, shareDossier } from "./dossier";
+import { GAME_OVER_TIP, cluesTip, decodeTip, revealTip, transmitTip, useFirstGame } from "./firstGame";
 
 export interface ScreenProps {
   state: GameState;
@@ -305,6 +306,7 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
   }, [state.clueDeadline]);
 
   const filled = clues.every((clue) => clue.trim());
+  const firstGame = useFirstGame();
   // Jamais de mot ni de chiffre ici : le guide reste lisible par-dessus l’épaule.
   const coach =
     round.number === 1
@@ -315,7 +317,9 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
           : "C’est prêt ? Touche TRANSMETTRE, puis garde le doigt appuyé jusqu’au bout."
       : round.number === 2 && !seen
         ? "Dès cette manche, l’autre équipe peut intercepter ton code. Évite les indices trop évidents."
-        : null;
+        : firstGame.on
+          ? cluesTip(state, team)
+          : null;
 
   if (transmitting) {
     return (
@@ -458,6 +462,7 @@ function TransmitView({
   onBack: () => void;
 }) {
   const words = clues.map((clue) => clue.trim().toUpperCase());
+  const firstGame = useFirstGame();
   const [progress, setProgress] = useState(0);
   const [lost, setLost] = useState(false);
   const [dump, setDump] = useState<string[]>([]);
@@ -534,7 +539,15 @@ function TransmitView({
       <p class="prompt">
         &gt; ÉMISSION · {teamMark(team)} {teamName(state, team)}
       </p>
-      <Coach text={currentRound(state).number === 1 ? "Garde le doigt appuyé jusqu’à 100 %. Si tu lâches, la liaison coupe." : null} />
+      <Coach
+        text={
+          currentRound(state).number === 1
+            ? "Garde le doigt appuyé jusqu’à 100 %. Si tu lâches, la liaison coupe."
+            : firstGame.on
+              ? transmitTip(state)
+              : null
+        }
+      />
       <div class="transmit__clues">
         {encoded.map((line, index) => (
           <div class="transmit__clue" key={index}>
@@ -601,6 +614,7 @@ export function DecodeScreen({
   const complete = guess.every((digit) => digit !== null);
   const clues = transmission.clues ?? [];
   const pending = clues.map((clue, index) => ({ clue, position: guess[index] }));
+  const firstGame = useFirstGame();
 
   // Le carnet sert de table de tri : on y glisse les indices de la manche.
   const board = {
@@ -684,7 +698,9 @@ export function DecodeScreen({
               text={
                 round.number === 1
                   ? `${transmission.encryptor} se tait. Glissez chaque indice sous le mot qu’il désigne, puis VERROUILLER.`
-                  : null
+                  : firstGame.on
+                    ? decodeTip(state, true)
+                    : null
               }
             >
               <p class="hint">{transmission.encryptor} a chiffré ce message et ne participe pas.</p>
@@ -697,7 +713,9 @@ export function DecodeScreen({
               text={
                 round.number === 2
                   ? `Première interception ! Leurs anciens indices sont rangés sous chaque numéro : glissez-y les nouveaux pour deviner leur code. Deux interceptions et vous gagnez.`
-                  : null
+                  : firstGame.on
+                    ? decodeTip(state, false)
+                    : null
               }
             >
               <p class="hint">
@@ -753,6 +771,7 @@ export function RevealScreen({
   const intercepted = withIntercept && sameCode(transmission.interceptGuess, transmission.code);
   const own = state.teams[active];
   const opp = state.teams[opponent];
+  const firstGame = useFirstGame();
   const [stage, setStage] = useState(reducedMotion() ? 3 : 0);
   // Interception : la couleur de l’équipe qui a intercepté envahit l’écran.
   const [invasion, setInvasion] = useState<"in" | "out" | null>(null);
@@ -952,6 +971,7 @@ export function RevealScreen({
         {round.number === 1 && stage >= 3 && (
           <Coach text="Ces indices sont maintenant gravés dans le carnet. Tirez le bandeau du haut pour le relire à tout moment." />
         )}
+        {firstGame.on && round.number > 1 && stage >= 3 && <Coach text={revealTip(state)} />}
 
         <Button onClick={onContinue} class="btn--big">
           {continueLabel}
@@ -1104,6 +1124,7 @@ const REASONS: Record<string, string> = {
 
 export function GameOverScreen({ state, onRematch, onMenu }: { state: GameState; onRematch: () => void; onMenu: () => void }) {
   const result = state.result!;
+  const firstGame = useFirstGame();
   useEffect(() => {
     const timer = window.setTimeout(() => {
       play("victory");
@@ -1164,6 +1185,7 @@ export function GameOverScreen({ state, onRematch, onMenu }: { state: GameState;
         <p class="victory__reason">
           {REASONS[result.reason]} · manche {currentRound(state).number}
         </p>
+        {firstGame.on && <Coach text={GAME_OVER_TIP} />}
         {result.tiebreakScores && (
           <p class="hint">
             Mots retrouvés : {teamName(state, "A")} {result.tiebreakScores.A} · {teamName(state, "B")} {result.tiebreakScores.B}

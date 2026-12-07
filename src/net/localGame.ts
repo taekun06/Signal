@@ -14,6 +14,10 @@ export interface LocalSave {
    * de passage de téléphone.
    */
   holder: string | null;
+  /** Option « première partie » : initiation puis guide jusqu’à la fin. */
+  firstGame?: boolean;
+  /** Initiation déjà vue (ou passée) pour cette partie. */
+  briefed?: boolean;
 }
 
 export function loadLocalGame(): LocalSave | null {
@@ -44,8 +48,8 @@ export function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0];
 }
 
-export function newLocalGame(config: GameConfig): LocalSave {
-  const save: LocalSave = { state: createGame({ ...config, settings: { timerSeconds: 0 } }, randomSeed()), holder: null };
+export function newLocalGame(config: GameConfig, firstGame = false): LocalSave {
+  const save: LocalSave = { state: createGame({ ...config, settings: { timerSeconds: 0 } }, randomSeed()), holder: null, firstGame };
   persist(save);
   return save;
 }
@@ -62,7 +66,8 @@ export function useLocalGame(initial: LocalSave) {
   const dispatch = useCallback(
     (action: Action) => {
       const state = applyAction(save.state, action);
-      update({ state, holder: save.holder });
+      // La revanche n’est plus une première partie.
+      update({ ...save, state, firstGame: action.type === "rematch" ? false : save.firstGame });
       return state;
     },
     [save, update],
@@ -70,5 +75,7 @@ export function useLocalGame(initial: LocalSave) {
 
   const setHolder = useCallback((holder: string | null) => update({ ...save, holder }), [save, update]);
 
-  return { state: save.state, holder: save.holder, dispatch, setHolder };
+  const setFlags = useCallback((patch: Pick<LocalSave, "firstGame" | "briefed">) => update({ ...save, ...patch }), [save, update]);
+
+  return { state: save.state, holder: save.holder, firstGame: !!save.firstGame, briefed: !!save.briefed, dispatch, setHolder, setFlags };
 }
