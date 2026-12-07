@@ -2,7 +2,6 @@
 
 type Sound =
   | "key"
-  | "farKey"
   | "tick"
   | "teletype"
   | "select"
@@ -150,14 +149,6 @@ export function play(sound: Sound): void {
       noise(0, 0.018, 0.22 * v, { type: "bandpass", freq: 3200 + Math.random() * 600, q: 1.4 });
       noise(0.012, 0.045, 0.12 * v, { type: "lowpass", freq: 700 });
       tone(150 + Math.random() * 20, 0.01, 0.04, "sine", 0.05 * v);
-      break;
-    }
-    case "farKey": {
-      // Frappe de l’autre crypteur, captée de loin : clic étouffé, passé par
-      // un petit haut-parleur radio (bande étroite), avec un grésillement.
-      const v = 0.8 + Math.random() * 0.3;
-      noise(0, 0.016, 0.1 * v, { type: "bandpass", freq: 1500 + Math.random() * 300, q: 6 });
-      noise(0.006, 0.05, 0.025 * v, { type: "highpass", freq: 4000 });
       break;
     }
     case "tick": {

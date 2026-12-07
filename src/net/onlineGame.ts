@@ -64,17 +64,7 @@ type Message =
   | { t: "ping" }
   | { t: "sync"; host: TeamConfig; guest: TeamConfig | null; timer: boolean; state: GameState | null; ack: number }
   | { t: "reject"; id: number; message: string }
-  | { t: "full" }
-  /** Frappe en direct : longueur des indices du crypteur, jamais les lettres. */
-  | { t: "typing"; round: number; lengths: number[] };
-
-/** Ce que le crypteur d’en face est en train de taper (longueurs seulement). */
-export interface RemoteTyping {
-  round: number;
-  lengths: number[];
-  /** Nombre de frappes reçues : change à chaque touche. */
-  strokes: number;
-}
+  | { t: "full" };
 
 /** Deux onglets du même navigateur (test) : chacun garde sa propre partie. */
 const store = () => (testLink() === "locale" ? sessionStorage : localStorage);
@@ -234,7 +224,6 @@ export class OnlineSession {
         return;
       case "message":
         this.lastHeard = Date.now();
-        if ((event.data as Message).t === "typing") return this.onTyping(event.data as Extract<Message, { t: "typing" }>);
         if (host) this.onGuestMessage(event.data as Message);
         else this.onHostMessage(event.data as Message);
     }
@@ -385,29 +374,6 @@ export class OnlineSession {
   setHolder = (holder: string | null) => this.update({ holder });
 
   setFirstGame = (patch: Pick<OnlineSave, "firstGame" | "briefed">) => this.update(patch);
-
-  // -------------------------------------------------------------------------
-  // Frappe en direct (hors état de partie : rien n’est sauvegardé)
-
-  remoteTyping: RemoteTyping | null = null;
-  private typingListeners = new Set<() => void>();
-
-  subscribeTyping(listener: () => void) {
-    this.typingListeners.add(listener);
-    return () => this.typingListeners.delete(listener);
-  }
-
-  private onTyping(message: Extract<Message, { t: "typing" }>) {
-    if (!Array.isArray(message.lengths)) return;
-    const lengths = message.lengths.slice(0, 3).map((n) => Math.max(0, Math.min(40, Number(n) || 0)));
-    const same = this.remoteTyping?.round === message.round;
-    this.remoteTyping = { round: message.round, lengths, strokes: same ? this.remoteTyping!.strokes + 1 : 1 };
-    for (const listener of this.typingListeners) listener();
-  }
-
-  sendTyping(round: number, lengths: number[]) {
-    this.send({ t: "typing", round, lengths });
-  }
 
   clearNotice() {
     this.notice = null;
