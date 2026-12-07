@@ -70,6 +70,11 @@ export interface GameState {
    * cette heure pour verrouiller ses réponses.
    */
   decodeDeadline?: number | null;
+  /**
+   * Deux téléphones : équipes qui ont tourné leur clé pour quitter la
+   * révélation (ou le bilan). On n’avance que quand les deux l’ont fait.
+   */
+  ready?: Partial<Record<TeamId, boolean>> | null;
   tiebreak: Record<TeamId, string[] | null> | null;
   result: GameResult | null;
 }
@@ -284,7 +289,7 @@ export function createGame(config: GameConfig, seed: number): GameState {
 export type Action =
   | { type: "submitClues"; team: TeamId; clues: string[]; now: number; force?: boolean }
   | { type: "submitGuess"; team: TeamId; guess: number[]; round: number; active: TeamId; now?: number; force?: boolean }
-  | { type: "continue"; round: number; active: TeamId }
+  | { type: "continue"; round: number; active: TeamId; team?: TeamId }
   | { type: "submitTiebreak"; team: TeamId; guesses: string[] }
   | { type: "rematch"; seed: number };
 
@@ -420,6 +425,15 @@ function continueGame(state: GameState, action: Extract<Action, { type: "continu
     return state;
   }
   const next = structuredClone(state);
+  // Deux téléphones : chaque équipe tourne sa clé, la suite attend les deux.
+  if (state.settings.simultaneous && action.team) {
+    const ready = { ...state.ready, [action.team]: true };
+    if (!(ready.A && ready.B)) {
+      next.ready = ready;
+      return next;
+    }
+  }
+  next.ready = null;
   if (state.active === "A") {
     next.active = "B";
     if (state.settings.simultaneous) resolve(next, "B");

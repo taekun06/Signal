@@ -121,7 +121,7 @@ export function newOnlineSave(role: Role, me: TeamConfig, room = randomRoom(), f
 /** Actions qu’un téléphone a le droit de jouer pour son équipe. */
 function allowed(action: Action, team: TeamId, state: GameState): boolean {
   if (action.type === "rematch") return state.phase === "over";
-  if (action.type === "continue") return true;
+  if (action.type === "continue") return !action.team || action.team === team;
   return action.team === team;
 }
 

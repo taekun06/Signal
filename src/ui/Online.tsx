@@ -1,6 +1,7 @@
 // Partie sur deux téléphones : ouverture du canal, branchement de l’autre
 // équipe, puis la partie vue depuis le téléphone de chaque équipe.
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PHOSPHOR, runOscilloscope } from "../fx/canvasFx";
 import { play, vibrate } from "../fx/feedback";
@@ -465,6 +466,65 @@ function Pressure({ state, me }: { state: GameState; me: TeamId }) {
 }
 
 // ---------------------------------------------------------------------------
+// Double clé : pour quitter une révélation ou le bilan, chaque équipe tourne
+// sa clé sur son téléphone. Personne ne fait sauter l’écran de l’autre.
+
+function KeyGate({ state, me, label, onTurn }: { state: GameState; me: TeamId; label: ComponentChildren; onTurn: () => void }) {
+  const other = otherTeam(me);
+  const mine = !!state.ready?.[me];
+  const theirs = !!state.ready?.[other];
+  const otherName = `${teamMark(other)} ${state.teams[other].name.toUpperCase()}`;
+  const before = useRef(theirs);
+  // L’autre équipe vient de tourner sa clé : un déclic dans la main.
+  useEffect(() => {
+    if (theirs && !before.current) {
+      play("lock");
+      vibrate([20, 40, 20]);
+    }
+    before.current = theirs;
+  }, [theirs]);
+
+  return (
+    <div class={`keygate${mine ? " is-mine" : ""}${theirs ? " is-theirs" : ""}`}>
+      <div class="keygate__slots" aria-hidden="true">
+        {(["A", "B"] as TeamId[]).map((team) => (
+          <span key={team} class={`keygate__slot${state.ready?.[team] ? " is-on" : ""}`} data-tint={team}>
+            <i class="keygate__lock">
+              <b />
+            </i>
+            <span>
+              {teamMark(team)} {state.teams[team].name.toUpperCase()}
+              <small>{state.ready?.[team] ? "CLÉ TOURNÉE" : "EN ATTENTE"}</small>
+            </span>
+          </span>
+        ))}
+      </div>
+      <Button
+        class="btn--big keygate__btn"
+        sound="lock"
+        disabled={mine}
+        onClick={() => {
+          vibrate([30, 50, 30]);
+          onTurn();
+        }}
+      >
+        {mine ? (
+          <>
+            CLÉ TOURNÉE
+            <small>on attend la clé de l’équipe {otherName}</small>
+          </>
+        ) : (
+          <>
+            {label}
+            <small>{theirs ? `l’équipe ${otherName} a tourné la sienne` : "tournez votre clé : on passe quand les deux équipes l’ont fait"}</small>
+          </>
+        )}
+      </Button>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // Partie en cours
 
 export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: () => void }) {
@@ -561,21 +621,9 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
           : 0;
 
   const dispatch = session.dispatch;
-  const continueReveal = () => dispatch({ type: "continue", round: round.number, active: state.active });
+  const continueReveal = () => dispatch({ type: "continue", round: round.number, active: state.active, team: me });
   const endsGame = state.phase === "reveal" && state.active === "B" && endOfRoundResult(state) !== null;
-  const revealLabel =
-    state.active === "A" ? (
-      <>
-        SIGNAL SUIVANT ▶
-        <small>
-          celui de l’équipe {teamMark("B")} {state.teams.B.name.toUpperCase()}
-        </small>
-      </>
-    ) : endsGame ? (
-      "RÉSULTAT FINAL ▶"
-    ) : (
-      "BILAN DE LA MANCHE ▶"
-    );
+  const revealLabel = state.active === "A" ? "SIGNAL SUIVANT ▶" : endsGame ? "RÉSULTAT FINAL ▶" : "BILAN DE LA MANCHE ▶";
 
   const screenId = [state.seed, state.phase, round.number, state.active, signal ?? "-", myTurn ? "play" : "wait", handoff ? "handoff" : "", showSummary ? "summary" : ""].join(":");
   const fit = !showSummary && (handoff || state.phase === "clues" || (!myTurn && (state.phase === "decode" || state.phase === "tiebreak")));
@@ -585,10 +633,8 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
     content = (
       <SummaryScreen
         state={state}
-        onContinue={() => {
-          setSummary(null);
-          continueReveal();
-        }}
+        onContinue={continueReveal}
+        action={<KeyGate state={state} me={me} label={`MANCHE ${round.number + 1} ▶`} onTurn={continueReveal} />}
       />
     );
   } else if (handoff) {
@@ -604,7 +650,18 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
       <RevealScreen
         state={state}
         continueLabel={revealLabel}
-        onContinue={() => (state.active === "B" && !endsGame ? setSummary(round.number) : continueReveal())}
+        onContinue={continueReveal}
+        action={
+          // Le bilan s’ouvre sur ce téléphone sans attendre l’autre : la clé
+          // se tourne en bas du bilan.
+          state.active === "B" && !endsGame && !state.ready?.[me] ? (
+            <Button class="btn--big" onClick={() => setSummary(round.number)}>
+              {revealLabel}
+            </Button>
+          ) : (
+            <KeyGate state={state} me={me} label={revealLabel} onTurn={continueReveal} />
+          )
+        }
       />
     );
   } else if (state.phase === "over") {

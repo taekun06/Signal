@@ -313,6 +313,27 @@ describe("deux téléphones : les deux signaux d’affilée", () => {
     expect(state.phase).toBe("clues");
   });
 
+  it("double clé : on ne quitte la révélation que quand les deux équipes ont tourné la leur", () => {
+    let state = sendClues(createGame(simultaneous, 54));
+    state = guess(state, "A", "A", true);
+    state = guess(state, "B", "B", true);
+    state = applyAction(state, { type: "continue", round: 1, active: "A", team: "A" });
+    expect(state.active).toBe("A");
+    expect(state.ready).toEqual({ A: true });
+    // Tourner deux fois sa clé ne fait rien de plus.
+    state = applyAction(state, { type: "continue", round: 1, active: "A", team: "A" });
+    expect(state.active).toBe("A");
+    state = applyAction(state, { type: "continue", round: 1, active: "A", team: "B" });
+    expect(state.active).toBe("B");
+    expect(state.ready).toBeNull();
+    // Le bilan : même chose avant la manche suivante.
+    state = applyAction(state, { type: "continue", round: 1, active: "B", team: "B" });
+    expect(state.phase).toBe("reveal");
+    state = applyAction(state, { type: "continue", round: 1, active: "B", team: "A" });
+    expect(state.phase).toBe("clues");
+    expect(currentRound(state).number).toBe(2);
+  });
+
   it("manche 1 : seulement son propre signal", () => {
     let state = sendClues(createGame(simultaneous, 51));
     expect(signalsToDecode(state, "A")).toEqual(["A"]);

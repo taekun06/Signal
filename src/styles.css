@@ -4123,3 +4123,92 @@ button:disabled {
     transition: none;
   }
 }
+
+/* Double clé (deux téléphones) : deux serrures, une par équipe. La fente
+   pivote d’un quart de tour quand l’équipe tourne sa clé. */
+.keygate {
+  display: grid;
+  gap: 10px;
+}
+
+.keygate__slots {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.keygate__slot {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-top: 1px solid var(--faint);
+  color: var(--dim);
+  font: 400 18px/1 var(--display);
+  letter-spacing: 0.1em;
+  transition: color 0.3s, border-color 0.3s;
+}
+
+.keygate__slot small {
+  display: block;
+  margin-top: 3px;
+  font: 400 10px/1 var(--mono);
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}
+
+.keygate__lock {
+  position: relative;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border: 2px solid var(--faint);
+  border-radius: 50%;
+  transition: border-color 0.3s, box-shadow 0.3s;
+}
+
+.keygate__lock b {
+  position: absolute;
+  inset: 4px 12px;
+  background: var(--faint);
+  transform: rotate(0deg);
+  transition: transform 0.35s cubic-bezier(0.5, 1.8, 0.5, 1), background 0.3s;
+}
+
+.keygate__slot.is-on {
+  color: var(--ph);
+  border-color: var(--ph);
+}
+
+.keygate__slot.is-on .keygate__lock {
+  border-color: var(--ph);
+  box-shadow: 0 0 10px var(--glow), inset 0 0 6px var(--glow);
+}
+
+.keygate__slot.is-on .keygate__lock b {
+  background: var(--hi);
+  transform: rotate(90deg);
+}
+
+/* L’autre équipe attend : notre bouton respire. */
+.keygate.is-theirs:not(.is-mine) .keygate__btn {
+  animation: keygate-breathe 1.4s ease-in-out infinite;
+}
+
+.keygate.is-mine .keygate__btn:disabled {
+  opacity: 0.6;
+  background: transparent;
+  color: var(--ph);
+}
+
+@keyframes keygate-breathe {
+  50% {
+    box-shadow: 0 0 28px var(--glow);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .keygate.is-theirs:not(.is-mine) .keygate__btn {
+    animation: none;
+  }
+}
