@@ -329,17 +329,17 @@ describe("deux téléphones : les deux signaux d’affilée", () => {
     expect(again).toBe(state);
   });
 
-  it("une équipe a fini : l’autre a 60 secondes, puis sa réponse part d’office", () => {
+  it("une équipe a fini : l’autre a 40 secondes, puis sa réponse part d’office", () => {
     const timed = { ...config, settings: { timerSeconds: 30, simultaneous: true } };
     let state = createGame(timed, 53);
     state = applyAction(state, { type: "submitClues", team: "A", clues: freshClues(), now: 0 });
     state = applyAction(state, { type: "submitClues", team: "B", clues: freshClues(), now: 1000 });
     const code = (team: TeamId) => currentRound(state).transmissions[team].code;
     state = applyAction(state, { type: "submitGuess", team: "B", guess: code("B"), round: 1, active: "B", now: 5000 });
-    expect(state.decodeDeadline).toBe(65000);
+    expect(state.decodeDeadline).toBe(45000);
     // Trop tôt pour forcer.
     expect(() => applyAction(state, { type: "submitGuess", team: "A", guess: code("A"), round: 1, active: "A", now: 6000, force: true })).toThrow(RuleError);
-    state = applyAction(state, { type: "submitGuess", team: "A", guess: code("A"), round: 1, active: "A", now: 65000, force: true });
+    state = applyAction(state, { type: "submitGuess", team: "A", guess: code("A"), round: 1, active: "A", now: 45000, force: true });
     expect(state.phase).toBe("reveal");
     expect(state.decodeDeadline).toBeNull();
   });

@@ -85,7 +85,7 @@ export interface GameConfig {
 }
 
 /** Temps laissé à l’équipe qui décode encore quand l’autre a fini (deux signaux). */
-export const DECODE_TIMER_SECONDS = 60;
+export const DECODE_TIMER_SECONDS = 40;
 export const DEFAULT_SETTINGS: Settings = { timerSeconds: 30, maxRounds: 8 };
 export const MIN_PLAYERS = 2;
 export const MAX_CLUE_LENGTH = 32;
