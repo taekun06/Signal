@@ -32,7 +32,7 @@ import { Briefing, FirstGameToggle } from "./Briefing";
 import { FirstGameProvider, hasPlayedBefore, markPlayed } from "./firstGame";
 import { PixelIcon } from "./icons";
 import { CarnetBody, CarnetPull } from "./Carnet";
-import { Button, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
+import { Button, Crt, HeaderBar, LETTERS, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
 import { PauseMenu } from "./PauseMenu";
 import { Qr } from "./Qr";
 import { CluesScreen, DecodeScreen, GameOverScreen, HandoffScreen, RevealScreen, SummaryScreen, TiebreakScreen } from "./screens";
@@ -339,7 +339,57 @@ function Scope({ team, calm }: { team: TeamId; calm: boolean }) {
 // ---------------------------------------------------------------------------
 // Écoute : ce téléphone attend l’équipe d’en face
 
-function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
+// ---------------------------------------------------------------------------
+// Frappe en direct : pendant que le crypteur d’en face écrit, on entend ses
+// touches et on voit ses trois indices se remplir de blocs, sans les lettres.
+
+function useRemoteTyping(session: OnlineSession) {
+  const [typing, setTyping] = useState(session.remoteTyping);
+  useEffect(() => session.subscribeTyping(() => setTyping(session.remoteTyping)), [session]);
+  return typing;
+}
+
+function LiveTyping({ state, team, session }: { state: GameState; team: TeamId; session: OnlineSession }) {
+  const round = currentRound(state);
+  const other = otherTeam(team);
+  const typing = useRemoteTyping(session);
+  const live = typing?.round === round.number ? typing : null;
+  const previous = useRef<number[]>([0, 0, 0]);
+  const [row, setRow] = useState(0);
+
+  useEffect(() => {
+    if (!live) return;
+    const before = previous.current;
+    const changed = live.lengths.findIndex((length, index) => length !== before[index]);
+    previous.current = live.lengths;
+    if (changed >= 0) setRow(changed);
+    play("farKey");
+  }, [live?.strokes]);
+
+  // Message déjà parti : plus rien à écouter.
+  if (round.transmissions[other].clues) return null;
+  const encryptor = round.transmissions[other].encryptor;
+  const lengths = live?.lengths ?? [0, 0, 0];
+  return (
+    <div class="typing" data-tint={other} aria-label={`${encryptor} écrit ses indices`}>
+      <p class="typing__head">
+        <span>
+          {teamMark(other)} {encryptor.toUpperCase()}
+        </span>
+        <small>{live ? "frappe en cours" : "réfléchit…"}</small>
+        {live && <i key={live.strokes} class="typing__blip" aria-hidden="true" />}
+      </p>
+      {lengths.map((length, index) => (
+        <p key={index} class={`typing__line${live && index === row ? " is-now" : ""}`}>
+          <b>{LETTERS[index]}</b>
+          <span>{"▮".repeat(Math.min(length, 18))}</span>
+        </p>
+      ))}
+    </div>
+  );
+}
+
+function ListenScreen({ state, team, session }: { state: GameState; team: TeamId; session: OnlineSession }) {
   const round = currentRound(state);
   const other = otherTeam(team);
   const otherName = state.teams[other].name.toUpperCase();
@@ -398,6 +448,7 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
             </p>
           </div>
         </div>
+        {state.phase === "clues" && <LiveTyping state={state} team={team} session={session} />}
         <p class="listen__lead">
           {state.phase === "clues" ? "> PRÉPAREZ L’INTERCEPTION · notez une hypothèse sous chaque numéro" : "> RELISEZ LE CARNET · les révélations arrivent"}
         </p>
@@ -423,6 +474,7 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
             <TypeText text={sub.toUpperCase()} speed={30} cursor />
           </h1>
         </div>
+        {state.phase === "clues" && <LiveTyping state={state} team={team} session={session} />}
         <p class="handoff__warn" data-tint={team}>
           <PixelIcon name="eye" size={18} />
           {note}
@@ -689,7 +741,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   } else if (handoff) {
     content = <HandoffScreen state={state} team={me} onReady={() => session.setHolder(task)} />;
   } else if (myTurn && state.phase === "clues") {
-    content = <CluesScreen state={state} team={me} dispatch={dispatch} toast={toast} />;
+    content = <CluesScreen state={state} team={me} dispatch={dispatch} toast={toast} onType={(lengths) => session.sendTyping(round.number, lengths)} />;
   } else if (myTurn && state.phase === "decode") {
     content = <DecodeScreen key={signal} state={state} team={me} dispatch={dispatch} toast={toast} announce signal={signal} />;
   } else if (myTurn && state.phase === "tiebreak") {
@@ -716,7 +768,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   } else if (state.phase === "over") {
     content = <GameOverScreen state={state} onRematch={() => dispatch({ type: "rematch", seed: randomSeed() })} onMenu={leave} />;
   } else {
-    content = <ListenScreen state={state} team={me} />;
+    content = <ListenScreen state={state} team={me} session={session} />;
   }
 
   return (

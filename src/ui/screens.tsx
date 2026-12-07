@@ -159,7 +159,16 @@ export function HandoffScreen({ state, team, onReady }: { state: GameState; team
 // ---------------------------------------------------------------------------
 // Le crypteur compose ses trois indices.
 
-export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
+export function CluesScreen({
+  state,
+  team,
+  dispatch,
+  toast,
+  onType,
+}: ScreenProps & {
+  /** Deux téléphones : longueur de chaque indice, à chaque frappe (jamais les lettres). */
+  onType?: (lengths: number[]) => void;
+}) {
   const round = currentRound(state);
   const transmission = round.transmissions[team];
   const words = state.teams[team].words;
@@ -177,6 +186,13 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
   const retro = keyboard === "retro";
   const cluesRef = useRef(clues);
   cluesRef.current = clues;
+  const typed = useRef(false);
+  useEffect(() => {
+    // Rien d’envoyé avant la première frappe.
+    if (!onType || (!typed.current && clues.every((clue) => !clue))) return;
+    typed.current = true;
+    onType(clues.map((clue) => clue.length));
+  }, [clues]);
 
   // Transmettre ouvre la liaison : on vérifie d’abord les indices (sans rien
   // envoyer), puis le crypteur maintient l’émission jusqu’au bout.
