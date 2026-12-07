@@ -577,9 +577,17 @@ function TransmitView({
 // ---------------------------------------------------------------------------
 // Décodage allié ou interception
 
-export function DecodeScreen({ state, team, dispatch, toast, announce = false }: ScreenProps & { announce?: boolean }) {
+export function DecodeScreen({
+  state,
+  team,
+  dispatch,
+  toast,
+  announce = false,
+  signal,
+}: ScreenProps & { announce?: boolean; signal?: TeamId }) {
   const round = currentRound(state);
-  const active = state.active;
+  // Deux téléphones : le signal à traiter n’est pas forcément celui « en cours ».
+  const active = signal ?? state.active;
   const own = team === active;
   const transmission = round.transmissions[active];
   const [guess, setGuess] = useState<(number | null)[]>([null, null, null]);

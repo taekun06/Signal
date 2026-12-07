@@ -14,6 +14,7 @@ import {
   otherTeam,
   pendingTeams,
   sanitizeConfig,
+  signalsToDecode,
 } from "../game/rules";
 import { cleanRoom, testLink } from "../net/link";
 import { randomSeed } from "../net/localGame";
@@ -345,6 +346,10 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
     title = "MESSAGE PARTI";
     sub = `l’équipe ${otherName} chiffre le sien`;
     note = "Posez le téléphone au milieu de l’équipe : vous décoderez ensemble.";
+  } else if (state.phase === "decode" && state.settings.simultaneous) {
+    title = "RÉPONSES VERROUILLÉES";
+    sub = `l’équipe ${otherName} finit de décoder`;
+    note = "Les deux révélations suivront d’affilée.";
   } else if (state.phase === "decode" && state.active === team) {
     title = "EN ÉCOUTE";
     sub = `l’équipe ${otherName} tente d’intercepter votre signal`;
@@ -429,6 +434,8 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
 
   const round = currentRound(state);
   const myTurn = pendingTeams(state).includes(me);
+  // Les deux signaux de la manche se décodent d’affilée, à notre rythme.
+  const signal = signalsToDecode(state, me)[0];
   const transmission = round.transmissions[me];
   const task = `clues:${round.number}:${transmission.code.join("")}`;
   const handoff = state.phase === "clues" && myTurn && save.holder !== task;
@@ -462,7 +469,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
       "BILAN DE LA MANCHE ▶"
     );
 
-  const screenId = [state.seed, state.phase, round.number, state.active, myTurn ? "play" : "wait", handoff ? "handoff" : "", showSummary ? "summary" : ""].join(":");
+  const screenId = [state.seed, state.phase, round.number, state.active, signal ?? "-", myTurn ? "play" : "wait", handoff ? "handoff" : "", showSummary ? "summary" : ""].join(":");
   const fit = !showSummary && (handoff || state.phase === "clues" || (!myTurn && (state.phase === "decode" || state.phase === "tiebreak")));
 
   let content;
@@ -481,7 +488,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   } else if (myTurn && state.phase === "clues") {
     content = <CluesScreen state={state} team={me} dispatch={dispatch} toast={toast} />;
   } else if (myTurn && state.phase === "decode") {
-    content = <DecodeScreen state={state} team={me} dispatch={dispatch} toast={toast} announce />;
+    content = <DecodeScreen key={signal} state={state} team={me} dispatch={dispatch} toast={toast} announce signal={signal} />;
   } else if (myTurn && state.phase === "tiebreak") {
     content = <TiebreakScreen state={state} team={me} dispatch={dispatch} toast={toast} />;
   } else if (state.phase === "reveal") {
@@ -517,7 +524,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
             LIAISON PERDUE AVEC L’AUTRE TÉLÉPHONE · RECONNEXION…
           </p>
         )}
-        {state.phase !== "over" && state.phase !== "tiebreak" && !showSummary && <RoundSteps state={state} />}
+        {state.phase !== "over" && state.phase !== "tiebreak" && !showSummary && <RoundSteps state={state} viewer={me} />}
         <PowerCycle id={screenId} offOn={handoff}>
           {content}
         </PowerCycle>

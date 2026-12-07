@@ -292,7 +292,7 @@ export class OnlineSession {
   start() {
     const { me, opponent, timer } = this.save;
     if (this.save.role !== "host" || !opponent) return;
-    const state = createGame({ teams: { A: me, B: opponent }, settings: { timerSeconds: timer ? 30 : 0 } }, randomSeed());
+    const state = createGame({ teams: { A: me, B: opponent }, settings: { timerSeconds: timer ? 30 : 0, simultaneous: true } }, randomSeed());
     this.update({ state, holder: null });
     this.sync();
   }

@@ -16,6 +16,11 @@ export interface Settings {
   /** Durée du sablier en secondes (0 = pas de sablier). */
   timerSeconds: number;
   maxRounds: number;
+  /**
+   * Deux téléphones : chaque équipe décode les deux signaux de la manche
+   * d'affilée, à son rythme, puis les deux révélations s'enchaînent.
+   */
+  simultaneous?: boolean;
 }
 
 export interface Team {
@@ -178,6 +183,7 @@ export function pendingTeams(state: GameState): TeamId[] {
     case "clues":
       return TEAM_IDS.filter((team) => currentRound(state).transmissions[team].clues === null);
     case "decode": {
+      if (state.settings.simultaneous) return TEAM_IDS.filter((team) => signalsToDecode(state, team).length > 0);
       const transmission = currentRound(state).transmissions[state.active];
       const pending: TeamId[] = [];
       // Les adversaires interceptent d'abord, comme dans le jeu officiel.
@@ -189,6 +195,32 @@ export function pendingTeams(state: GameState): TeamId[] {
       return TEAM_IDS.filter((team) => !state.tiebreak?.[team]);
     default:
       return [];
+  }
+}
+
+/**
+ * Signaux qu'une équipe doit encore décoder, dans l'ordre de la manche :
+ * ambre puis vert (son propre signal ou une interception). En mode classique,
+ * seulement le signal en cours.
+ */
+export function signalsToDecode(state: GameState, team: TeamId): TeamId[] {
+  if (state.phase !== "decode") return [];
+  const round = currentRound(state);
+  const signals = state.settings.simultaneous ? TEAM_IDS : [state.active];
+  return signals.filter((signal) => {
+    const transmission = round.transmissions[signal];
+    if (signal === team) return !transmission.ownGuess;
+    return interceptionAllowed(state) && !transmission.interceptGuess;
+  });
+}
+
+/** Révèle une transmission et compte malentendu et interception. */
+function resolve(state: GameState, signal: TeamId) {
+  const transmission = currentRound(state).transmissions[signal];
+  transmission.revealed = true;
+  if (!sameCode(transmission.ownGuess, transmission.code)) state.teams[signal].miscommunications += 1;
+  if (interceptionAllowed(state) && sameCode(transmission.interceptGuess, transmission.code)) {
+    state.teams[otherTeam(signal)].interceptions += 1;
   }
 }
 
@@ -308,15 +340,16 @@ function submitClues(state: GameState, action: Extract<Action, { type: "submitCl
 
 function submitGuess(state: GameState, action: Extract<Action, { type: "submitGuess" }>): GameState {
   const round = currentRound(state);
-  if (state.phase !== "decode" || round.number !== action.round || state.active !== action.active) {
+  const simultaneous = !!state.settings.simultaneous;
+  if (state.phase !== "decode" || round.number !== action.round || (!simultaneous && state.active !== action.active)) {
     return state; // Action périmée (déjà résolue sur l’autre appareil).
   }
   if (!isValidCode(action.guess)) throw new RuleError("Composez un code de trois chiffres différents.");
-  const own = action.team === state.active;
+  const own = action.team === action.active;
   if (!own && !interceptionAllowed(state)) throw new RuleError("Pas d’interception pendant la première manche.");
 
   const next = structuredClone(state);
-  const transmission = currentRound(next).transmissions[state.active];
+  const transmission = currentRound(next).transmissions[action.active];
   if (own) {
     if (transmission.ownGuess) return state;
     transmission.ownGuess = [...action.guess] as Code;
@@ -325,14 +358,19 @@ function submitGuess(state: GameState, action: Extract<Action, { type: "submitGu
     transmission.interceptGuess = [...action.guess] as Code;
   }
 
+  if (simultaneous) {
+    // Les deux signaux sont décodés : on révèle l’ambre, le vert suivra.
+    if (pendingTeams(next).length === 0) {
+      next.active = "A";
+      next.phase = "reveal";
+      resolve(next, "A");
+    }
+    return next;
+  }
   const complete = transmission.ownGuess && (!interceptionAllowed(next) || transmission.interceptGuess);
   if (complete) {
-    transmission.revealed = true;
     next.phase = "reveal";
-    if (!sameCode(transmission.ownGuess, transmission.code)) next.teams[state.active].miscommunications += 1;
-    if (interceptionAllowed(next) && sameCode(transmission.interceptGuess, transmission.code)) {
-      next.teams[otherTeam(state.active)].interceptions += 1;
-    }
+    resolve(next, state.active);
   }
   return next;
 }
@@ -369,7 +407,8 @@ function continueGame(state: GameState, action: Extract<Action, { type: "continu
   const next = structuredClone(state);
   if (state.active === "A") {
     next.active = "B";
-    next.phase = "decode";
+    if (state.settings.simultaneous) resolve(next, "B");
+    else next.phase = "decode";
     return next;
   }
   const outcome = endOfRoundResult(state);
