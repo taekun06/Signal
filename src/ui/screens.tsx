@@ -254,30 +254,18 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
   };
   const toggle = () => (visible ? hide() : show());
 
-  // Appui long : le code n’existe que sous le pouce. Appui bref : bascule.
-  const peekTimer = useRef(0);
-  const peeking = useRef(false);
+  // Le code n’existe que sous le pouce : il apparaît à l’appui et s’efface
+  // dès qu’on lâche. Un simple toucher ne le laisse jamais affiché.
+  const holdingCode = useRef(false);
   const onCodeDown = (event: PointerEvent) => {
     (event.currentTarget as HTMLElement).setPointerCapture?.(event.pointerId);
-    clearTimeout(peekTimer.current);
-    peekTimer.current = window.setTimeout(() => {
-      peeking.current = true;
-      if (!visible) show();
-    }, 280);
+    holdingCode.current = true;
+    if (!visible) show();
   };
   const onCodeUp = () => {
-    clearTimeout(peekTimer.current);
-    if (peeking.current) {
-      peeking.current = false;
-      hide();
-    } else toggle();
-  };
-  const onCodeCancel = () => {
-    clearTimeout(peekTimer.current);
-    if (peeking.current) {
-      peeking.current = false;
-      hide();
-    }
+    if (!holdingCode.current) return;
+    holdingCode.current = false;
+    hide();
   };
 
   // Sécurité : le code disparaît aussitôt si l’application passe en arrière-plan.
@@ -287,7 +275,6 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
     return () => {
       document.removeEventListener("visibilitychange", onHidden);
       clearTimeout(decayTimer.current);
-      clearTimeout(peekTimer.current);
     };
   }, []);
 
@@ -357,13 +344,13 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
       <button
         type="button"
         class={`code-toggle clues__code${rich ? " is-rich" : ""}${visible ? " is-open" : ""}${decay ? " is-decay" : ""}`}
-        onPointerDown={rich ? onCodeDown : undefined}
-        onPointerUp={rich ? onCodeUp : undefined}
-        onPointerCancel={rich ? onCodeCancel : undefined}
-        onContextMenu={(event) => rich && event.preventDefault()}
+        onPointerDown={onCodeDown}
+        onPointerUp={onCodeUp}
+        onPointerCancel={onCodeUp}
+        onContextMenu={(event) => event.preventDefault()}
         onClick={(event) => {
           // Clavier et lecteurs d’écran : pas d’événement de pointeur.
-          if (!rich || event.detail === 0) toggle();
+          if (event.detail === 0) toggle();
         }}
         aria-pressed={visible}
       >
@@ -375,7 +362,7 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
             </b>
           ))}
         </span>
-        <span class="code-toggle__label">{visible ? "◉ MASQUER" : rich ? "◎ MAINTENIR POUR VOIR" : "◎ TOUCHER POUR AFFICHER"}</span>
+        <span class="code-toggle__label">{visible ? "◉ LÂCHER POUR MASQUER" : "◎ MAINTENIR POUR VOIR"}</span>
       </button>
       <div class="clue-rows clues__rows">
         {clues.map((clue, index) => {
