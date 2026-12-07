@@ -99,6 +99,8 @@ export const WRITE_TIMER_SECONDS = 150;
 /** Temps laissé à l’équipe qui décode encore quand l’autre a fini (deux signaux). */
 export const DECODE_TIMER_SECONDS = 40;
 export const DEFAULT_SETTINGS: Settings = { timerSeconds: 30, maxRounds: 8 };
+/** Les équipes portent le nom de leur couleur, partout dans le jeu. */
+export const TEAM_NAMES: Record<TeamId, string> = { A: "AMBRE", B: "BLUE" };
 export const MIN_PLAYERS = 2;
 export const MAX_CLUE_LENGTH = 32;
 /** Indice inscrit quand le sablier tombe avant la saisie. */
@@ -219,7 +221,7 @@ export function pendingTeams(state: GameState): TeamId[] {
 
 /**
  * Signaux qu'une équipe doit encore décoder, dans l'ordre de la manche :
- * ambre puis vert (son propre signal ou une interception). En mode classique,
+ * ambre puis blue (son propre signal ou une interception). En mode classique,
  * seulement le signal en cours.
  */
 export function signalsToDecode(state: GameState, team: TeamId): TeamId[] {
@@ -274,8 +276,8 @@ function writeDeadline(settings: Settings, now: number | undefined): number | nu
 /** `now` (heure de l’hôte) lance le temps d’écriture de la première manche. */
 export function createGame(config: GameConfig, seed: number, now?: number): GameState {
   const random = createRandom(seed);
-  const a = sanitizeConfig(config.teams.A, "AMBRE");
-  const b = sanitizeConfig(config.teams.B, "VERT");
+  const a = { ...sanitizeConfig(config.teams.A, TEAM_NAMES.A), name: TEAM_NAMES.A };
+  const b = { ...sanitizeConfig(config.teams.B, TEAM_NAMES.B), name: TEAM_NAMES.B };
   const words = shuffle(WORDS, random).slice(0, 8);
   const teams: Record<TeamId, Team> = {
     A: { ...a, words: words.slice(0, 4), interceptions: 0, miscommunications: 0 },
@@ -391,7 +393,7 @@ function submitGuess(state: GameState, action: Extract<Action, { type: "submitGu
   }
 
   if (simultaneous) {
-    // Les deux signaux sont décodés : on révèle l’ambre, le vert suivra.
+    // Les deux signaux sont décodés : on révèle l’ambre, le blue suivra.
     const waiting = pendingTeams(next);
     if (waiting.length === 0) {
       next.active = "A";

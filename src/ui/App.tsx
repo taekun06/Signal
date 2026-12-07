@@ -3,7 +3,7 @@ import { enableMotion, keepScreenOn, promptInstall, toggleFullscreen, useDevice 
 import { useGuide, useScreenShape } from "../fx/display";
 import { setFlipEnabled, useFlip } from "../fx/orientation";
 import { play, setSoundEnabled, soundEnabled, unlockAudio } from "../fx/feedback";
-import { type TeamId, MIN_PLAYERS, RuleError } from "../game/rules";
+import { type TeamId, MIN_PLAYERS, RuleError, TEAM_NAMES } from "../game/rules";
 import { WORDS } from "../game/words";
 import { cleanRoom } from "../net/link";
 import { type LocalSave, clearLocalGame, loadLocalGame, newLocalGame } from "../net/localGame";
@@ -305,7 +305,7 @@ function loadSetup(): Record<TeamId, SetupTeam> {
   } catch {
     /* Réglages par défaut. */
   }
-  return { A: { name: "AMBRE", players: ["", ""] }, B: { name: "VERT", players: ["", ""] } };
+  return { A: { name: TEAM_NAMES.A, players: ["", ""] }, B: { name: TEAM_NAMES.B, players: ["", ""] } };
 }
 
 function Setup({ onBack, onStart }: { onBack: () => void; onStart: (save: LocalSave) => void }) {

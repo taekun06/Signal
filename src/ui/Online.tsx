@@ -16,6 +16,7 @@ import {
   otherTeam,
   pendingTeams,
   sanitizeConfig,
+  TEAM_NAMES,
   signalsToDecode,
 } from "../game/rules";
 import { cleanRoom, testLink } from "../net/link";
@@ -77,7 +78,7 @@ export function OnlineSetup({ room, onBack, onReady }: { room?: string; onBack: 
   const tint: TeamId = mode === "join" ? "B" : "A";
 
   const go = () => {
-    const name = team.name.trim() || (mode === "host" ? "AMBRE" : "VERT");
+    const name = TEAM_NAMES[mode === "host" ? "A" : "B"];
     try {
       const config = sanitizeConfig({ name, players: withAgentNames(team).players }, name);
       if (mode === "join" && code.length !== 4) throw new RuleError("Le code du canal fait quatre lettres.");
@@ -107,7 +108,7 @@ export function OnlineSetup({ room, onBack, onReady }: { room?: string; onBack: 
           </Button>
           <Button variant="ghost" onClick={() => setMode("join")}>
             ▶ SE BRANCHER SUR UN CANAL
-            <small>Ton équipe joue {teamMark("B")} vert</small>
+            <small>Ton équipe joue {teamMark("B")} blue</small>
           </Button>
           <Button variant="ghost" onClick={onBack}>
             ◀ RETOUR

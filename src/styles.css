@@ -1,5 +1,5 @@
 /* SIGNAL//ZÉRO — univers terminal cathodique.
-   Chaque équipe a son phosphore : ambre (A) et vert (B). Les couleurs passent
+   Chaque équipe a son phosphore : ambre (A) et bleu (B, « BLUE »). Les couleurs passent
    par des variables redéfinies par [data-tint], ce qui permet d’imbriquer une
    zone verte dans un écran ambre (et inversement). */
 
@@ -46,14 +46,14 @@
 }
 
 [data-tint="B"] {
-  --ph: #3dff7e;
-  --hi: #c6ffd8;
-  --dim: #6fd996;
-  --faint: #17602f;
-  --bg: #020e07;
-  --bg-hi: #06240f;
-  --glow: rgba(60, 255, 120, 0.5);
-  --wash: rgba(61, 255, 126, 0.09);
+  --ph: #58c8ff;
+  --hi: #cdeeff;
+  --dim: #79b3d6;
+  --faint: #15527a;
+  --bg: #020a11;
+  --bg-hi: #05203a;
+  --glow: rgba(70, 190, 255, 0.5);
+  --wash: rgba(88, 200, 255, 0.09);
   color: var(--ph);
 }
 
@@ -4311,8 +4311,8 @@ button:disabled {
   font: 400 12px/1 var(--mono);
   letter-spacing: 0.24em;
   background:
-    linear-gradient(90deg, transparent, rgba(255, 178, 63, 0.5) 30%, rgba(61, 255, 126, 0.5) 70%, transparent) 0 0 / 100% 1px no-repeat,
-    linear-gradient(90deg, transparent, rgba(255, 178, 63, 0.5) 30%, rgba(61, 255, 126, 0.5) 70%, transparent) 0 100% / 100% 1px no-repeat;
+    linear-gradient(90deg, transparent, rgba(255, 178, 63, 0.5) 30%, rgba(88, 200, 255, 0.5) 70%, transparent) 0 0 / 100% 1px no-repeat,
+    linear-gradient(90deg, transparent, rgba(255, 178, 63, 0.5) 30%, rgba(88, 200, 255, 0.5) 70%, transparent) 0 100% / 100% 1px no-repeat;
 }
 
 .duo__half {
@@ -4326,7 +4326,7 @@ button:disabled {
   background: radial-gradient(ellipse at 50% 100%, var(--wash), transparent 70%);
 }
 
-/* L’équipe vert est assise en face : sa moitié est retournée vers elle. */
+/* L’équipe blue est assise en face : sa moitié est retournée vers elle. */
 .duo__half[data-side="B"] {
   transform: rotate(180deg);
 }
@@ -4712,4 +4712,13 @@ button:disabled {
   .hud__teams {
     gap: 10px;
   }
+}
+
+/* Mise en place : l’équipe s’appelle par sa couleur, plus de nom à saisir. */
+.setup__team-name {
+  margin: 0 0 8px;
+  font: 400 26px/1 var(--display);
+  letter-spacing: 0.12em;
+  color: var(--ph);
+  text-shadow: 0 0 12px var(--glow);
 }
