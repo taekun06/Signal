@@ -95,7 +95,7 @@ export interface GameConfig {
 }
 
 /** Temps d’écriture des indices à deux téléphones, quand le sablier est activé. */
-export const WRITE_TIMER_SECONDS = 90;
+export const WRITE_TIMER_SECONDS = 150;
 /** Temps laissé à l’équipe qui décode encore quand l’autre a fini (deux signaux). */
 export const DECODE_TIMER_SECONDS = 40;
 export const DEFAULT_SETTINGS: Settings = { timerSeconds: 30, maxRounds: 8 };

@@ -28,7 +28,7 @@ export interface OnlineSave {
   team: TeamId;
   me: TeamConfig;
   opponent: TeamConfig | null;
-  /** Sabliers (réglés par l’hôte) : 90 s pour écrire, 30 s après le premier crypteur, 40 s après la première équipe qui a décodé. */
+  /** Sabliers (réglés par l’hôte) : 2 min 30 pour écrire, 30 s après le premier crypteur, 40 s après la première équipe qui a décodé. */
   timer: boolean;
   state: GameState | null;
   holder: string | null;

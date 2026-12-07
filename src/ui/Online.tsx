@@ -290,10 +290,10 @@ function Lobby({ session, onLeave, onBriefing }: { session: OnlineSession; onLea
       <div class="lobby__timer">
         {host ? (
           <button type="button" class="linkish" onClick={() => session.setTimer(!save.timer)}>
-            ⧗ SABLIERS (1:30 POUR ÉCRIRE, PUIS 30 S) : {save.timer ? "ACTIVÉS" : "COUPÉS"}
+            ⧗ SABLIERS (2:30 POUR ÉCRIRE, PUIS 30 S) : {save.timer ? "ACTIVÉS" : "COUPÉS"}
           </button>
         ) : (
-          <span class="hint">⧗ Sabliers (1:30 pour écrire, puis 30 s) : {save.timer ? "activés" : "coupés"}</span>
+          <span class="hint">⧗ Sabliers (2:30 pour écrire, puis 30 s) : {save.timer ? "activés" : "coupés"}</span>
         )}
       </div>
       <div class="actions">
