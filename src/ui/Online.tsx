@@ -1,6 +1,7 @@
 // Partie sur deux téléphones : ouverture du canal, branchement de l’autre
 // équipe, puis la partie vue depuis le téléphone de chaque équipe.
 
+import type { ComponentChildren } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
 import { PHOSPHOR, runOscilloscope } from "../fx/canvasFx";
 import { play, vibrate } from "../fx/feedback";
@@ -30,7 +31,7 @@ import {
 import { Briefing, FirstGameToggle } from "./Briefing";
 import { FirstGameProvider, hasPlayedBefore, markPlayed } from "./firstGame";
 import { PixelIcon } from "./icons";
-import { CarnetPull } from "./Carnet";
+import { CarnetBody, CarnetPull } from "./Carnet";
 import { Button, Crt, HeaderBar, PowerCycle, RoundSteps, TypeText, teamMark } from "./kit";
 import { PauseMenu } from "./PauseMenu";
 import { Qr } from "./Qr";
@@ -289,10 +290,10 @@ function Lobby({ session, onLeave, onBriefing }: { session: OnlineSession; onLea
       <div class="lobby__timer">
         {host ? (
           <button type="button" class="linkish" onClick={() => session.setTimer(!save.timer)}>
-            ⧗ SABLIER DE 30 S APRÈS LE PREMIER CRYPTEUR : {save.timer ? "ACTIVÉ" : "COUPÉ"}
+            ⧗ SABLIERS (2:30 POUR ÉCRIRE, PUIS 30 S) : {save.timer ? "ACTIVÉS" : "COUPÉS"}
           </button>
         ) : (
-          <span class="hint">⧗ Sablier de 30 s après le premier crypteur : {save.timer ? "activé" : "coupé"}</span>
+          <span class="hint">⧗ Sabliers (2:30 pour écrire, puis 30 s) : {save.timer ? "activés" : "coupés"}</span>
         )}
       </div>
       <div class="actions">
@@ -379,6 +380,34 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
     note = "Dernière chance de départager les équipes.";
   }
 
+  // Dès la manche 2, l’attente sert à quelque chose : le carnet adverse est
+  // posé sur l’écran, avec nos hypothèses, pour préparer l’interception.
+  const desk = round.number > 1 && (state.phase === "clues" || (state.phase === "decode" && !!state.settings.simultaneous));
+  if (desk) {
+    return (
+      <div class="screen listen listen--desk" data-tint={team}>
+        <div class="listen__strip" data-tint={other}>
+          <canvas class="handoff__trace" ref={canvasRef} aria-hidden="true" />
+          <div class="listen__strip-ui">
+            <span class="handoff__read" aria-hidden="true">
+              <span>CH2 · {title}</span>
+              <span class="handoff__live">● {teamMark(other)} {otherName}</span>
+            </span>
+            <p class="listen__sub">
+              <TypeText text={sub.toUpperCase()} speed={30} cursor />
+            </p>
+          </div>
+        </div>
+        <p class="listen__lead">
+          {state.phase === "clues" ? "> PRÉPAREZ L’INTERCEPTION · notez une hypothèse sous chaque numéro" : "> RELISEZ LE CARNET · les révélations arrivent"}
+        </p>
+        <div class="listen__carnet">
+          <CarnetBody state={state} viewer={team} />
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div class="screen handoff listen" data-tint={other}>
       <canvas class="handoff__trace" ref={canvasRef} aria-hidden="true" />
@@ -403,21 +432,26 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
   );
 }
 
+const formatClock = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+
 // ---------------------------------------------------------------------------
 // Pression : l’autre équipe a fini, le compte à rebours tourne sur les deux
 // téléphones. La barre est à la couleur de l’équipe qui attend.
 
 function Pressure({ state, me }: { state: GameState; me: TeamId }) {
   const deadline = state.phase === "clues" ? state.clueDeadline : state.phase === "decode" ? state.decodeDeadline ?? null : null;
-  const total = (state.phase === "clues" ? state.settings.timerSeconds : DECODE_TIMER_SECONDS) * 1000;
-  const pressured = pendingTeams(state).includes(me);
+  const pending = pendingTeams(state);
+  const pressured = pending.includes(me);
+  // Temps d’écriture : les deux crypteurs écrivent encore, personne n’a fini.
+  const writing = state.phase === "clues" && pending.length === 2;
+  const total = (writing ? state.settings.writeSeconds ?? 0 : state.phase === "clues" ? state.settings.timerSeconds : DECODE_TIMER_SECONDS) * 1000;
   const [now, setNow] = useState(Date.now());
   const lastSecond = useRef<number | null>(null);
 
   useEffect(() => {
     if (!deadline) return;
     lastSecond.current = null;
-    if (pressured) {
+    if (pressured && !writing) {
       play("alarm");
       vibrate([60, 40, 60, 40, 200]);
     }
@@ -438,6 +472,24 @@ function Pressure({ state, me }: { state: GameState; me: TeamId }) {
   }, [seconds]);
 
   if (!deadline || state.phase === "over") return null;
+  if (writing) {
+    return (
+      <div
+        class={`pressure is-writing${seconds <= 10 ? " is-urgent is-pressured" : ""}`}
+        data-tint={me}
+        role="timer"
+        aria-live={seconds <= 10 ? "assertive" : "off"}
+        style={{ "--p": total ? Math.min(1, left / total) : 0 }}
+      >
+        <span class="pressure__bar" aria-hidden="true" />
+        <span class="pressure__label">
+          TEMPS D’ÉCRITURE
+          <small>les deux crypteurs transmettent avant la fin</small>
+        </span>
+        <b class="pressure__time">{formatClock(seconds)}</b>
+      </div>
+    );
+  }
   const done = otherTeam(me);
   const finished = pressured ? done : me;
   const otherName = state.teams[done].name.toUpperCase();
@@ -450,16 +502,73 @@ function Pressure({ state, me }: { state: GameState; me: TeamId }) {
       data-tint={finished}
       role="timer"
       aria-live={seconds <= 10 ? "assertive" : "off"}
-      style={{ "--p": total ? left / total : 0 }}
+      style={{ "--p": total ? Math.min(1, left / total) : 0 }}
     >
       <span class="pressure__bar" aria-hidden="true" />
       <span class="pressure__label">
         {label}
         <small>{sub}</small>
       </span>
-      <b class="pressure__time">
-        0:{String(seconds).padStart(2, "0")}
-      </b>
+      <b class="pressure__time">{formatClock(seconds)}</b>
+    </div>
+  );
+}
+
+// ---------------------------------------------------------------------------
+// Double clé : pour quitter une révélation ou le bilan, chaque équipe tourne
+// sa clé sur son téléphone. Personne ne fait sauter l’écran de l’autre.
+
+function KeyGate({ state, me, label, onTurn }: { state: GameState; me: TeamId; label: ComponentChildren; onTurn: () => void }) {
+  const other = otherTeam(me);
+  const mine = !!state.ready?.[me];
+  const theirs = !!state.ready?.[other];
+  const otherName = `${teamMark(other)} ${state.teams[other].name.toUpperCase()}`;
+  const before = useRef(theirs);
+  // L’autre équipe vient de tourner sa clé : un déclic dans la main.
+  useEffect(() => {
+    if (theirs && !before.current) {
+      play("lock");
+      vibrate([20, 40, 20]);
+    }
+    before.current = theirs;
+  }, [theirs]);
+
+  return (
+    <div class={`keygate${mine ? " is-mine" : ""}${theirs ? " is-theirs" : ""}`}>
+      <div class="keygate__slots" aria-hidden="true">
+        {(["A", "B"] as TeamId[]).map((team) => (
+          <span key={team} class={`keygate__slot${state.ready?.[team] ? " is-on" : ""}`} data-tint={team}>
+            <i class="keygate__lock">
+              <b />
+            </i>
+            <span>
+              {teamMark(team)} {state.teams[team].name.toUpperCase()}
+              <small>{state.ready?.[team] ? "CLÉ TOURNÉE" : "EN ATTENTE"}</small>
+            </span>
+          </span>
+        ))}
+      </div>
+      <Button
+        class="btn--big keygate__btn"
+        sound="lock"
+        disabled={mine}
+        onClick={() => {
+          vibrate([30, 50, 30]);
+          onTurn();
+        }}
+      >
+        {mine ? (
+          <>
+            CLÉ TOURNÉE
+            <small>on attend la clé de l’équipe {otherName}</small>
+          </>
+        ) : (
+          <>
+            {label}
+            <small>{theirs ? `l’équipe ${otherName} a tourné la sienne` : "tournez votre clé : on passe quand les deux équipes l’ont fait"}</small>
+          </>
+        )}
+      </Button>
     </div>
   );
 }
@@ -561,21 +670,9 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
           : 0;
 
   const dispatch = session.dispatch;
-  const continueReveal = () => dispatch({ type: "continue", round: round.number, active: state.active });
+  const continueReveal = () => dispatch({ type: "continue", round: round.number, active: state.active, team: me });
   const endsGame = state.phase === "reveal" && state.active === "B" && endOfRoundResult(state) !== null;
-  const revealLabel =
-    state.active === "A" ? (
-      <>
-        SIGNAL SUIVANT ▶
-        <small>
-          celui de l’équipe {teamMark("B")} {state.teams.B.name.toUpperCase()}
-        </small>
-      </>
-    ) : endsGame ? (
-      "RÉSULTAT FINAL ▶"
-    ) : (
-      "BILAN DE LA MANCHE ▶"
-    );
+  const revealLabel = state.active === "A" ? "SIGNAL SUIVANT ▶" : endsGame ? "RÉSULTAT FINAL ▶" : "BILAN DE LA MANCHE ▶";
 
   const screenId = [state.seed, state.phase, round.number, state.active, signal ?? "-", myTurn ? "play" : "wait", handoff ? "handoff" : "", showSummary ? "summary" : ""].join(":");
   const fit = !showSummary && (handoff || state.phase === "clues" || (!myTurn && (state.phase === "decode" || state.phase === "tiebreak")));
@@ -585,10 +682,8 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
     content = (
       <SummaryScreen
         state={state}
-        onContinue={() => {
-          setSummary(null);
-          continueReveal();
-        }}
+        onContinue={continueReveal}
+        action={<KeyGate state={state} me={me} label={`MANCHE ${round.number + 1} ▶`} onTurn={continueReveal} />}
       />
     );
   } else if (handoff) {
@@ -604,7 +699,18 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
       <RevealScreen
         state={state}
         continueLabel={revealLabel}
-        onContinue={() => (state.active === "B" && !endsGame ? setSummary(round.number) : continueReveal())}
+        onContinue={continueReveal}
+        action={
+          // Le bilan s’ouvre sur ce téléphone sans attendre l’autre : la clé
+          // se tourne en bas du bilan.
+          state.active === "B" && !endsGame && !state.ready?.[me] ? (
+            <Button class="btn--big" onClick={() => setSummary(round.number)}>
+              {revealLabel}
+            </Button>
+          ) : (
+            <KeyGate state={state} me={me} label={revealLabel} onTurn={continueReveal} />
+          )
+        }
       />
     );
   } else if (state.phase === "over") {

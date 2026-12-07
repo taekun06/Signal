@@ -313,6 +313,47 @@ describe("deux téléphones : les deux signaux d’affilée", () => {
     expect(state.phase).toBe("clues");
   });
 
+  it("double clé : on ne quitte la révélation que quand les deux équipes ont tourné la leur", () => {
+    let state = sendClues(createGame(simultaneous, 54));
+    state = guess(state, "A", "A", true);
+    state = guess(state, "B", "B", true);
+    state = applyAction(state, { type: "continue", round: 1, active: "A", team: "A" });
+    expect(state.active).toBe("A");
+    expect(state.ready).toEqual({ A: true });
+    // Tourner deux fois sa clé ne fait rien de plus.
+    state = applyAction(state, { type: "continue", round: 1, active: "A", team: "A" });
+    expect(state.active).toBe("A");
+    state = applyAction(state, { type: "continue", round: 1, active: "A", team: "B" });
+    expect(state.active).toBe("B");
+    expect(state.ready).toBeNull();
+    // Le bilan : même chose avant la manche suivante.
+    state = applyAction(state, { type: "continue", round: 1, active: "B", team: "B" });
+    expect(state.phase).toBe("reveal");
+    state = applyAction(state, { type: "continue", round: 1, active: "B", team: "A" });
+    expect(state.phase).toBe("clues");
+    expect(currentRound(state).number).toBe(2);
+  });
+
+  it("temps d’écriture : 90 s dès le début de la manche, ramenées à 30 s quand un crypteur a fini", () => {
+    const timed = { ...config, settings: { timerSeconds: 30, writeSeconds: 90, simultaneous: true } };
+    let state = createGame(timed, 55, 1000);
+    expect(state.clueDeadline).toBe(91000);
+    state = applyAction(state, { type: "submitClues", team: "B", clues: freshClues(), now: 10000 });
+    expect(state.clueDeadline).toBe(40000);
+    // Moins de 30 s restantes : la limite de la manche reste la bonne.
+    let late = createGame(timed, 55, 1000);
+    late = applyAction(late, { type: "submitClues", team: "B", clues: freshClues(), now: 80000 });
+    expect(late.clueDeadline).toBe(91000);
+    // La manche suivante relance le temps d’écriture à l’heure de l’hôte.
+    state = applyAction(state, { type: "submitClues", team: "A", clues: freshClues(), now: 20000 });
+    state = guess(state, "A", "A", true);
+    state = guess(state, "B", "B", true);
+    state = applyAction(state, { type: "continue", round: 1, active: "A" });
+    state = applyAction(state, { type: "continue", round: 1, active: "B", now: 200000 });
+    expect(state.phase).toBe("clues");
+    expect(state.clueDeadline).toBe(290000);
+  });
+
   it("manche 1 : seulement son propre signal", () => {
     let state = sendClues(createGame(simultaneous, 51));
     expect(signalsToDecode(state, "A")).toEqual(["A"]);

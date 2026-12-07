@@ -21,6 +21,11 @@ export interface Settings {
    * d'affilée, à son rythme, puis les deux révélations s'enchaînent.
    */
   simultaneous?: boolean;
+  /**
+   * Deux téléphones : temps laissé aux crypteurs pour écrire, compté dès le
+   * début de la manche (0 ou absent = pas de limite).
+   */
+  writeSeconds?: number;
 }
 
 export interface Team {
@@ -70,6 +75,11 @@ export interface GameState {
    * cette heure pour verrouiller ses réponses.
    */
   decodeDeadline?: number | null;
+  /**
+   * Deux téléphones : équipes qui ont tourné leur clé pour quitter la
+   * révélation (ou le bilan). On n’avance que quand les deux l’ont fait.
+   */
+  ready?: Partial<Record<TeamId, boolean>> | null;
   tiebreak: Record<TeamId, string[] | null> | null;
   result: GameResult | null;
 }
@@ -84,6 +94,8 @@ export interface GameConfig {
   settings?: Partial<Settings>;
 }
 
+/** Temps d’écriture des indices à deux téléphones, quand le sablier est activé. */
+export const WRITE_TIMER_SECONDS = 150;
 /** Temps laissé à l’équipe qui décode encore quand l’autre a fini (deux signaux). */
 export const DECODE_TIMER_SECONDS = 40;
 export const DEFAULT_SETTINGS: Settings = { timerSeconds: 30, maxRounds: 8 };
@@ -254,7 +266,13 @@ function createRound(number: number, teams: Record<TeamId, Team>, random: Random
   return { number, transmissions: { A: transmission("A"), B: transmission("B") } };
 }
 
-export function createGame(config: GameConfig, seed: number): GameState {
+/** Heure limite d’écriture d’une manche qui commence à `now`. */
+function writeDeadline(settings: Settings, now: number | undefined): number | null {
+  return settings.writeSeconds && now !== undefined ? now + settings.writeSeconds * 1000 : null;
+}
+
+/** `now` (heure de l’hôte) lance le temps d’écriture de la première manche. */
+export function createGame(config: GameConfig, seed: number, now?: number): GameState {
   const random = createRandom(seed);
   const a = sanitizeConfig(config.teams.A, "AMBRE");
   const b = sanitizeConfig(config.teams.B, "VERT");
@@ -264,15 +282,16 @@ export function createGame(config: GameConfig, seed: number): GameState {
     B: { ...b, words: words.slice(4, 8), interceptions: 0, miscommunications: 0 },
   };
   const round = createRound(1, teams, random);
+  const settings = { ...DEFAULT_SETTINGS, ...config.settings };
   return {
     version: 1,
     seed: random.seed,
     phase: "clues",
-    settings: { ...DEFAULT_SETTINGS, ...config.settings },
+    settings,
     teams,
     rounds: [round],
     active: "A",
-    clueDeadline: null,
+    clueDeadline: writeDeadline(settings, now),
     tiebreak: null,
     result: null,
   };
@@ -284,9 +303,9 @@ export function createGame(config: GameConfig, seed: number): GameState {
 export type Action =
   | { type: "submitClues"; team: TeamId; clues: string[]; now: number; force?: boolean }
   | { type: "submitGuess"; team: TeamId; guess: number[]; round: number; active: TeamId; now?: number; force?: boolean }
-  | { type: "continue"; round: number; active: TeamId }
+  | { type: "continue"; round: number; active: TeamId; team?: TeamId; now?: number }
   | { type: "submitTiebreak"; team: TeamId; guesses: string[] }
-  | { type: "rematch"; seed: number };
+  | { type: "rematch"; seed: number; now?: number };
 
 export function validateClues(state: GameState, team: TeamId, clues: string[]): string[] {
   if (clues.length !== 3) throw new RuleError("Il faut exactement trois indices.");
@@ -334,8 +353,11 @@ function submitClues(state: GameState, action: Extract<Action, { type: "submitCl
   nextRound.transmissions[action.team].clues = clues;
   const other = nextRound.transmissions[otherTeam(action.team)];
   if (!other.clues) {
-    if (state.settings.timerSeconds > 0 && !state.clueDeadline) {
-      next.clueDeadline = action.now + state.settings.timerSeconds * 1000;
+    // Le premier crypteur a fini : l’autre a encore le sablier, sans dépasser
+    // le temps d’écriture de la manche s’il en reste moins.
+    if (state.settings.timerSeconds > 0) {
+      const pressure = action.now + state.settings.timerSeconds * 1000;
+      next.clueDeadline = state.clueDeadline ? Math.min(state.clueDeadline, pressure) : pressure;
     }
   } else {
     next.phase = "decode";
@@ -420,6 +442,15 @@ function continueGame(state: GameState, action: Extract<Action, { type: "continu
     return state;
   }
   const next = structuredClone(state);
+  // Deux téléphones : chaque équipe tourne sa clé, la suite attend les deux.
+  if (state.settings.simultaneous && action.team) {
+    const ready = { ...state.ready, [action.team]: true };
+    if (!(ready.A && ready.B)) {
+      next.ready = ready;
+      return next;
+    }
+  }
+  next.ready = null;
   if (state.active === "A") {
     next.active = "B";
     if (state.settings.simultaneous) resolve(next, "B");
@@ -442,7 +473,7 @@ function continueGame(state: GameState, action: Extract<Action, { type: "continu
   next.seed = random.seed;
   next.phase = "clues";
   next.active = "A";
-  next.clueDeadline = null;
+  next.clueDeadline = writeDeadline(next.settings, action.now);
   next.decodeDeadline = null;
   return next;
 }
@@ -491,6 +522,7 @@ export function applyAction(state: GameState, action: Action): GameState {
           settings: state.settings,
         },
         action.seed,
+        action.now,
       );
   }
 }

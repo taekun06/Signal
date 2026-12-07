@@ -757,10 +757,13 @@ export function RevealScreen({
   state,
   onContinue,
   continueLabel,
+  action,
 }: {
   state: GameState;
   onContinue: () => void;
   continueLabel: ComponentChildren;
+  /** Remplace le bouton pour continuer (double clé à deux téléphones). */
+  action?: ComponentChildren;
 }) {
   const round = currentRound(state);
   const active = state.active;
@@ -973,9 +976,11 @@ export function RevealScreen({
         )}
         {firstGame.on && round.number > 1 && stage >= 3 && <Coach text={revealTip(state)} />}
 
-        <Button onClick={onContinue} class="btn--big">
-          {continueLabel}
-        </Button>
+        {action ?? (
+          <Button onClick={onContinue} class="btn--big">
+            {continueLabel}
+          </Button>
+        )}
       </div>
     </div>
   );
@@ -992,7 +997,7 @@ function teamStatus(interceptions: number, miscommunications: number): { text: s
   return lines;
 }
 
-export function SummaryScreen({ state, onContinue }: { state: GameState; onContinue: () => void }) {
+export function SummaryScreen({ state, onContinue, action }: { state: GameState; onContinue: () => void; action?: ComponentChildren }) {
   const round = currentRound(state).number;
   const next = round + 1;
   return (
@@ -1054,9 +1059,11 @@ export function SummaryScreen({ state, onContinue }: { state: GameState; onConti
             </section>
           );
         })}
-        <Button onClick={onContinue} class="btn--big">
-          MANCHE {next} ▶
-        </Button>
+        {action ?? (
+          <Button onClick={onContinue} class="btn--big">
+            MANCHE {next} ▶
+          </Button>
+        )}
       </div>
     </div>
   );
