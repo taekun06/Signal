@@ -39,6 +39,10 @@ export interface OnlineSave {
   ack: number;
   guestDevice: string | null;
   device: string;
+  /** Option « première partie » choisie par l’équipe de ce téléphone. */
+  firstGame?: boolean;
+  /** Initiation déjà vue (ou passée) sur ce téléphone. */
+  briefed?: boolean;
 }
 
 export type LinkStatus =
@@ -93,8 +97,9 @@ function deviceId(): string {
   return Array.from(crypto.getRandomValues(new Uint8Array(6)), (b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-export function newOnlineSave(role: Role, me: TeamConfig, room = randomRoom()): OnlineSave {
+export function newOnlineSave(role: Role, me: TeamConfig, room = randomRoom(), firstGame = false): OnlineSave {
   const save: OnlineSave = {
+    firstGame,
     role,
     room,
     team: role === "host" ? "A" : "B",
@@ -364,6 +369,8 @@ export class OnlineSession {
   };
 
   setHolder = (holder: string | null) => this.update({ holder });
+
+  setFirstGame = (patch: Pick<OnlineSave, "firstGame" | "briefed">) => this.update(patch);
 
   clearNotice() {
     this.notice = null;

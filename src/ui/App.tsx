@@ -8,6 +8,8 @@ import { WORDS } from "../game/words";
 import { cleanRoom } from "../net/link";
 import { type LocalSave, clearLocalGame, loadLocalGame, newLocalGame } from "../net/localGame";
 import { type OnlineSave, clearOnlineGame, loadOnlineGame } from "../net/onlineGame";
+import { FirstGameToggle } from "./Briefing";
+import { hasPlayedBefore } from "./firstGame";
 import { Button, Crt, PowerCycle, TypeText } from "./kit";
 import { LocalGame } from "./LocalGame";
 import { OnlineGame, OnlineSetup } from "./Online";
@@ -308,13 +310,15 @@ function loadSetup(): Record<TeamId, SetupTeam> {
 
 function Setup({ onBack, onStart }: { onBack: () => void; onStart: (save: LocalSave) => void }) {
   const [teams, setTeams] = useState(loadSetup);
+  // Coché d’office sur un téléphone qui n’a encore jamais servi.
+  const [firstGame, setFirstGame] = useState(() => !hasPlayedBefore());
   const [toastNode, toast] = useToast();
 
   const update = (team: TeamId, patch: Partial<SetupTeam>) => setTeams({ ...teams, [team]: { ...teams[team], ...patch } });
 
   const start = () => {
     try {
-      const save = newLocalGame({ teams: { A: withAgentNames(teams.A), B: withAgentNames(teams.B) } });
+      const save = newLocalGame({ teams: { A: withAgentNames(teams.A), B: withAgentNames(teams.B) } }, firstGame);
       try {
         localStorage.setItem(SETUP_KEY, JSON.stringify(teams));
       } catch {
@@ -340,6 +344,7 @@ function Setup({ onBack, onStart }: { onBack: () => void; onStart: (save: LocalS
           <TeamFields key={team} team={team} value={teams[team]} onChange={(patch) => update(team, patch)} />
         ))}
       </div>
+      <FirstGameToggle value={firstGame} onChange={setFirstGame} />
       <div class="actions">
         <Button variant="ghost" onClick={onBack}>
           ◀ RETOUR

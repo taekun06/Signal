@@ -1,5 +1,6 @@
 import type { ComponentChildren, JSX } from "preact";
 import { useEffect, useRef, useState } from "preact/hooks";
+import { useFirstGame } from "./firstGame";
 import { PHOSPHOR, runScramble } from "../fx/canvasFx";
 import { supportsWarp, useGuide, useImmersion, useScreenShape } from "../fx/display";
 import { play, screenLoad, setHumTeam, setTension, vibrate } from "../fx/feedback";
@@ -324,11 +325,13 @@ export function TypeText({
 
 // ---------------------------------------------------------------------------
 // Guide : pendant la première manche, le terminal souffle l’étape en cours,
-// une ligne à la fois, à la place de l’aide habituelle.
+// une ligne à la fois, à la place de l’aide habituelle. En « première
+// partie », il parle même si le guide a été coupé dans les réglages.
 
 export function Coach({ text, children }: { text: string | null; children?: ComponentChildren }) {
-  const [on, setOn] = useGuide();
-  if (!on || !text) return <>{children}</>;
+  const [guide, setOn] = useGuide();
+  const first = useFirstGame();
+  if (!(guide || first.on) || !text) return <>{children}</>;
   return (
     <p class="coach" role="status">
       <span class="coach__head">
@@ -339,6 +342,7 @@ export function Coach({ text, children }: { text: string | null; children?: Comp
           onClick={() => {
             play("key");
             setOn(false);
+            first.end();
           }}
         >
           couper le guide
