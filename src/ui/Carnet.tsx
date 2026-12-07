@@ -182,7 +182,7 @@ export function CarnetBody({ state, viewer }: { state: GameState; viewer?: TeamI
             }}
           >
             {teamMark(team)} {state.teams[team].name.toUpperCase()}
-            {viewer && <small>{team === viewer ? "nos indices" : "à intercepter"}</small>}
+            {viewer && <small>{team === viewer ? "nos indices" : "à craquer"}</small>}
           </button>
         ))}
       </div>
@@ -227,7 +227,7 @@ export function CarnetBody({ state, viewer }: { state: GameState; viewer?: TeamI
       </div>
       <p class="carnet__hint">
         {latest === 0
-          ? "Aucun signal révélé pour l’instant. Les indices s’y graveront à chaque révélation."
+          ? "Aucun code révélé pour l’instant. Les indices s’y graveront à chaque révélation."
           : "Les indices anciens pâlissent. Aucun mot-clé n’est affiché ici."}
       </p>
     </>

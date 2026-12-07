@@ -380,7 +380,7 @@ function submitGuess(state: GameState, action: Extract<Action, { type: "submitGu
     throw new RuleError("Le temps n’est pas encore écoulé.");
   }
   const own = action.team === action.active;
-  if (!own && !interceptionAllowed(state)) throw new RuleError("Pas d’interception pendant la première manche.");
+  if (!own && !interceptionAllowed(state)) throw new RuleError("On ne craque rien pendant la première manche.");
 
   const next = structuredClone(state);
   const transmission = currentRound(next).transmissions[action.active];

@@ -526,13 +526,13 @@ export function statusLine(
         if (viewer && left.length === 0) return { main: "VERROUILLÉ", sub: "on attend l’autre équipe" };
         if (viewer) {
           return left[0] === viewer
-            ? { main: "DÉCODEZ VOTRE CODE", sub: "puis vous tenterez de percer le leur" }
-            : { main: `PERCEZ LE CODE ${name(left[0])}`, sub: "dernière étape de la manche" };
+            ? { main: "DÉCODEZ VOTRE CODE", sub: "puis vous tenterez de craquer le leur" }
+            : { main: `CRAQUEZ LE CODE ${name(left[0])}`, sub: "dernière étape de la manche" };
         }
         return { main: "ON DÉCODE", sub: "les deux équipes en même temps" };
       }
       const team = focus ?? viewer;
-      if (team && team !== state.active) return { main: `PERCER LE CODE ${name(state.active)}`, sub: `à ${name(team)} de tenter` };
+      if (team && team !== state.active) return { main: `CRAQUER LE CODE ${name(state.active)}`, sub: `à ${name(team)} de tenter` };
       return { main: `${name(state.active)} DÉCODE`, sub: "son propre code" };
     }
     case "reveal":
@@ -550,8 +550,8 @@ function alerts(state: GameState, scores: Record<TeamId, { interceptions: number
   if (state.phase === "over") return out;
   for (const team of TEAM_IDS) {
     const who = `${teamMark(team)} ${state.teams[team].name.toUpperCase()}`;
-    if (scores[team].miscommunications >= 1) out.push({ team, text: `${who} · UN RATÉ, C’EST PERDU`, bad: true });
-    if (scores[team].interceptions >= 1) out.push({ team, text: `${who} · UN CODE PERCÉ, C’EST GAGNÉ`, bad: false });
+    if (scores[team].miscommunications >= 1) out.push({ team, text: `${who} · UN MALENTENDU, C’EST PERDU`, bad: true });
+    if (scores[team].interceptions >= 1) out.push({ team, text: `${who} · UN CODE CRAQUÉ, C’EST GAGNÉ`, bad: false });
   }
   return out.slice(0, 2);
 }
@@ -582,19 +582,19 @@ export function HeaderBar({
               data-tint={team}
               key={team}
               role="group"
-              aria-label={`${name} : ${interceptions} code${interceptions > 1 ? "s" : ""} percé${interceptions > 1 ? "s" : ""} sur 2, ${miscommunications} raté${miscommunications > 1 ? "s" : ""} sur 2`}
+              aria-label={`${name} : ${interceptions} code${interceptions > 1 ? "s" : ""} craqué${interceptions > 1 ? "s" : ""} sur 2, ${miscommunications} malentendu${miscommunications > 1 ? "s" : ""} sur 2`}
             >
               <span class="hud__name">
                 {teamMark(team)} {name.toUpperCase()}
               </span>
-              {/* Voyants nommés : codes percés à la couleur de l’équipe, ratés en rouge. */}
+              {/* Voyants nommés : codes craqués à la couleur de l’équipe, malentendus en rouge. */}
               <span class="hud__lamp-row" aria-hidden="true">
                 <Tokens count={interceptions} />
-                <i>PERCÉS</i>
+                <i>CRAQUÉS</i>
               </span>
               <span class="hud__lamp-row hud__lamp-row--bad" aria-hidden="true">
                 <Tokens count={miscommunications} bad />
-                <i>RATÉS</i>
+                <i>MALENTENDUS</i>
               </span>
             </div>
           );
@@ -626,8 +626,8 @@ export function roundSteps(state: GameState, viewer?: TeamId): { label: string; 
   const base: { label: string; team: TeamId }[] = [
     { label: "INDICES", team: "A" },
     { label: "INDICES", team: "B" },
-    { label: "SIGNAL", team: "A" },
-    { label: "SIGNAL", team: "B" },
+    { label: "CODE", team: "A" },
+    { label: "CODE", team: "B" },
   ];
   let done: boolean[];
   let now = -1;

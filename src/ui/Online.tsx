@@ -369,12 +369,12 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
     note = "Les deux révélations suivront d’affilée.";
   } else if (state.phase === "decode" && state.active === team) {
     title = "EN ÉCOUTE";
-    sub = `l’équipe ${otherName} tente d’intercepter votre signal`;
+    sub = `l’équipe ${otherName} tente de craquer votre code`;
     note = `${round.transmissions[team].encryptor} garde le silence jusqu’à la révélation.`;
   } else if (state.phase === "decode") {
     title = "EN ÉCOUTE";
-    sub = `l’équipe ${otherName} décode son propre signal`;
-    note = interceptionAllowed(state) ? "Votre interception est verrouillée." : "Pas d’interception pendant la première manche.";
+    sub = `l’équipe ${otherName} décode son propre code`;
+    note = interceptionAllowed(state) ? "Votre réponse pour leur code est verrouillée." : "On ne craque rien pendant la première manche.";
   } else {
     title = "EN ÉCOUTE";
     sub = `l’équipe ${otherName} cherche vos quatre mots`;
@@ -400,7 +400,7 @@ function ListenScreen({ state, team }: { state: GameState; team: TeamId }) {
           </div>
         </div>
         <p class="listen__lead">
-          {state.phase === "clues" ? "> PRÉPAREZ L’INTERCEPTION · notez une hypothèse sous chaque numéro" : "> RELISEZ LE CARNET · les révélations arrivent"}
+          {state.phase === "clues" ? "> PRÉPAREZ-VOUS À CRAQUER · notez une hypothèse sous chaque numéro" : "> RELISEZ LE CARNET · les révélations arrivent"}
         </p>
         <div class="listen__carnet">
           <CarnetBody state={state} viewer={team} />
@@ -673,7 +673,7 @@ export function OnlineGame({ initial, onExit }: { initial: OnlineSave; onExit: (
   const dispatch = session.dispatch;
   const continueReveal = () => dispatch({ type: "continue", round: round.number, active: state.active, team: me });
   const endsGame = state.phase === "reveal" && state.active === "B" && endOfRoundResult(state) !== null;
-  const revealLabel = state.active === "A" ? "SIGNAL SUIVANT ▶" : endsGame ? "RÉSULTAT FINAL ▶" : "BILAN DE LA MANCHE ▶";
+  const revealLabel = state.active === "A" ? "CODE SUIVANT ▶" : endsGame ? "RÉSULTAT FINAL ▶" : "BILAN DE LA MANCHE ▶";
 
   const screenId = [state.seed, state.phase, round.number, state.active, signal ?? "-", myTurn ? "play" : "wait", handoff ? "handoff" : "", showSummary ? "summary" : ""].join(":");
   const fit = !showSummary && (handoff || state.phase === "clues" || (!myTurn && (state.phase === "decode" || state.phase === "tiebreak")));

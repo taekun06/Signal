@@ -118,13 +118,13 @@ function DuoHalf({ state, team, dispatch, toast }: Props & { team: TeamId }) {
           {teamMark(team)} {name}
         </p>
         <p class="duo__task" data-tint={signal}>
-          {own ? "DÉCODAGE ALLIÉ" : `INTERCEPTION ${teamMark(other)} ${otherName}`}
+          {own ? "DÉCODEZ VOTRE CODE" : `CRAQUEZ ${teamMark(other)} ${otherName}`}
           <small>
             {own
               ? `${transmission.encryptor} se tait`
               : interceptionAllowed(state) && signalsToDecode(state, team).length > 1
                 ? "puis…"
-                : "dernier signal"}
+                : "dernier code"}
           </small>
         </p>
       </header>

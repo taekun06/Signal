@@ -116,10 +116,10 @@ export function HandoffScreen({ state, team, onReady }: { state: GameState; team
     warn = "Tous les autres détournent le regard.";
     cta = `JE SUIS ${encryptor}`;
   } else if (state.phase === "decode" && team === state.active) {
-    sub = "décodez votre propre signal";
-    warn = `${round.transmissions[team].encryptor} a chiffré ce message et reste silencieux.`;
+    sub = "décodez votre propre code";
+    warn = `${round.transmissions[team].encryptor} a écrit ces indices et se tait.`;
   } else if (state.phase === "decode") {
-    sub = `interceptez le signal de l’équipe ${other}`;
+    sub = `craquez le code de l’équipe ${other}`;
     warn = "Le carnet vous montre leurs anciens indices.";
   } else {
     sub = `retrouvez les quatre mots de l’équipe ${other}`;
@@ -316,7 +316,7 @@ export function CluesScreen({ state, team, dispatch, toast }: ScreenProps) {
           ? "Chaque chiffre désigne un de tes mots. Un indice par ligne : clair pour ton équipe, flou pour l’autre."
           : "C’est prêt ? Touche TRANSMETTRE, puis garde le doigt appuyé jusqu’au bout."
       : round.number === 2 && !seen
-        ? "Dès cette manche, l’autre équipe peut intercepter ton code. Évite les indices trop évidents."
+        ? "Dès cette manche, l’autre équipe peut craquer ton code. Évite les indices trop évidents."
         : firstGame.on
           ? cluesTip(state, team)
           : null;
@@ -537,7 +537,7 @@ function TransmitView({
   return (
     <div class="screen transmit">
       <p class="prompt">
-        &gt; ÉMISSION · {teamMark(team)} {teamName(state, team)}
+        &gt; ENVOI DES INDICES · {teamMark(team)} {teamName(state, team)}
       </p>
       <Coach
         text={
@@ -684,7 +684,7 @@ export function DecodeScreen({
     <div class="screen screen--split">
       <div class="screen__side">
         <p class="prompt">
-          &gt; {own ? "DÉCODAGE ALLIÉ" : "INTERCEPTION"}
+          &gt; {own ? "DÉCODEZ VOTRE CODE" : "CRAQUEZ LEUR CODE"}
           {!own && (
             <>
               {" "}
@@ -703,7 +703,7 @@ export function DecodeScreen({
                     : null
               }
             >
-              <p class="hint">{transmission.encryptor} a chiffré ce message et ne participe pas.</p>
+              <p class="hint">{transmission.encryptor} a écrit ces indices et se tait.</p>
             </Coach>
             <Notebook state={state} team={team} showWords {...board} />
           </>
@@ -712,7 +712,7 @@ export function DecodeScreen({
             <Coach
               text={
                 round.number === 2
-                  ? `Première interception ! Leurs anciens indices sont rangés sous chaque numéro : glissez-y les nouveaux pour deviner leur code. Deux interceptions et vous gagnez.`
+                  ? `À vous de craquer leur code ! Leurs anciens indices sont rangés sous chaque numéro : glissez-y les nouveaux pour le deviner. Deux codes craqués et vous gagnez.`
                   : firstGame.on
                     ? decodeTip(state, false)
                     : null
@@ -727,7 +727,7 @@ export function DecodeScreen({
         )}
       </div>
       <div class="screen__main">
-        <Panel title={`SIGNAL ${teamName(state, active)} · MANCHE ${round.number}`}>
+        <Panel title={`CODE ${teamName(state, active)} · MANCHE ${round.number}`}>
           {!(guide && own && round.number === 1) && (
             <p class="hint picker-hint">
               {armed !== null
@@ -879,7 +879,7 @@ export function RevealScreen({
         {gate === "down" ? (
           <>
             <span class="eyebrow">
-              SIGNAL {teamMark(active)} {teamName(state, active)} · RÉSULTAT PRÊT
+              CODE {teamMark(active)} {teamName(state, active)} · RÉSULTAT PRÊT
             </span>
             <h1 class="display">RETOURNEZ LE TÉLÉPHONE</h1>
             <p class="hint">Tous ensemble, pour la révélation.</p>
@@ -907,8 +907,8 @@ export function RevealScreen({
             <span class="invasion__who">
               {teamMark(opponent)} {teamName(state, opponent)}
             </span>
-            <b class="invasion__big">INTERCEPTÉ</b>
-            <span class="invasion__sub">a percé le code de l’équipe {teamName(state, active)}</span>
+            <b class="invasion__big">CRAQUÉ</b>
+            <span class="invasion__sub">a craqué le code de l’équipe {teamName(state, active)}</span>
           </div>
         </div>
       )}
@@ -944,17 +944,17 @@ export function RevealScreen({
           <section class={`verdict ${intercepted ? "is-hit" : "is-miss"}${stage >= (intercepted ? 2 : 3) ? " is-in" : ""}`} data-tint={opponent}>
             <header class="verdict__head">
               <span>
-                {teamMark(opponent)} {teamName(state, opponent)} · TENTATIVE D’INTERCEPTION
+                {teamMark(opponent)} {teamName(state, opponent)} · TENTE DE CRAQUER LE CODE
               </span>
               {intercepted && <span class="verdict__plus">+1</span>}
             </header>
             <div class="verdict__row">
               <b class="verdict__big">
                 <PixelIcon name={intercepted ? "target" : "cross"} size={26} />
-                {intercepted ? "INTERCEPTÉ !" : "RATÉ"}
+                {intercepted ? "CRAQUÉ !" : "TENU BON"}
               </b>
               {intercepted ? (
-                <span class={`token-slot${stage >= 3 ? " is-landed" : ""}`} aria-label="Jeton d’interception gagné">
+                <span class={`token-slot${stage >= 3 ? " is-landed" : ""}`} aria-label="Code craqué">
                   <i />
                 </span>
               ) : (
@@ -963,12 +963,12 @@ export function RevealScreen({
             </div>
             <p class="verdict__sub">
               {intercepted
-                ? `${teamName(state, opponent)} : ${opp.interceptions} interception${opp.interceptions > 1 ? "s" : ""} sur 2.${opp.interceptions >= 2 ? " C’est la deuxième !" : " Encore une et c’est gagné."}`
-                : "Le code a tenu bon."}
+                ? `${teamName(state, opponent)} : ${opp.interceptions} code${opp.interceptions > 1 ? "s" : ""} craqué${opp.interceptions > 1 ? "s" : ""} sur 2.${opp.interceptions >= 2 ? " C’est le deuxième !" : " Encore un et c’est gagné."}`
+                : "Ils n’ont pas trouvé."}
             </p>
           </section>
         ) : (
-          <p class={`verdict verdict--note${stage >= 1 ? " is-in" : ""}`}>Pas d’interception pendant la première manche.</p>
+          <p class={`verdict verdict--note${stage >= 1 ? " is-in" : ""}`}>On ne craque rien pendant la première manche.</p>
         )}
 
         {round.number === 1 && stage >= 3 && (
@@ -991,9 +991,9 @@ export function RevealScreen({
 
 function teamStatus(interceptions: number, miscommunications: number): { text: string; bad: boolean }[] {
   const lines: { text: string; bad: boolean }[] = [];
-  if (interceptions === 1) lines.push({ text: "Encore 1 interception pour gagner !", bad: false });
+  if (interceptions === 1) lines.push({ text: "Encore 1 code craqué pour gagner !", bad: false });
   if (miscommunications === 1) lines.push({ text: "Danger : encore 1 malentendu et c’est perdu.", bad: true });
-  if (!lines.length) lines.push({ text: "Aucun jeton pour l’instant.", bad: false });
+  if (!lines.length) lines.push({ text: "Rien de craqué, aucun malentendu.", bad: false });
   return lines;
 }
 
@@ -1010,7 +1010,7 @@ export function SummaryScreen({ state, onContinue, action }: { state: GameState;
             <i key={i} class={i < round ? "on" : ""} />
           ))}
         </div>
-        <Coach text={round === 1 ? "Nouveaux crypteurs. Et désormais, chaque équipe peut intercepter le code de l’autre." : null} />
+        <Coach text={round === 1 ? "Nouveaux crypteurs. Et désormais, chaque équipe peut craquer le code de l’autre." : null} />
         <p class="hint">
           {round} manche{round > 1 ? "s" : ""} jouée{round > 1 ? "s" : ""} sur {state.settings.maxRounds} au maximum
           {next === state.settings.maxRounds ? " · la prochaine est la dernière !" : "."}
@@ -1035,7 +1035,7 @@ export function SummaryScreen({ state, onContinue, action }: { state: GameState;
               </span>
               <span class="summary__row">
                 <PixelIcon name="target" size={18} />
-                INTERCEPTIONS
+                CODES CRAQUÉS
                 <span class="summary__pips">
                   {[0, 1].map((i) => (
                     <i key={i} class={i < t.interceptions ? "on" : ""} />
@@ -1122,9 +1122,9 @@ export function TiebreakScreen({ state, team, dispatch, toast }: ScreenProps) {
 // Fin de partie
 
 const REASONS: Record<string, string> = {
-  interceptions: "Deux interceptions réussies.",
+  interceptions: "Deux codes craqués.",
   miscommunications: "L’équipe adverse a accumulé deux malentendus.",
-  points: "Victoire aux points : interceptions moins malentendus.",
+  points: "Victoire aux points : codes craqués moins malentendus.",
   tiebreak: "Victoire au départage : plus de mots-clés adverses retrouvés.",
   draw: "Égalité parfaite, même au départage.",
 };
@@ -1234,7 +1234,7 @@ export function GameOverScreen({ state, onRematch, onMenu }: { state: GameState;
               <PixelIcon name="cross" size={12} class="is-bad" /> malentendu
             </span>
             <span>
-              <PixelIcon name="target" size={12} /> interception
+              <PixelIcon name="target" size={12} /> code craqué
             </span>
           </p>
         </Panel>

@@ -47,7 +47,7 @@ export function markPlayed(): void {
 
 const CLUE_TIPS = [
   "Tire le bandeau du haut : tes anciens indices y sont, et l’autre équipe les voit aussi. Change d’angle à chaque manche.",
-  "Un indice trop proche d’un ancien se fait intercepter. Prends un autre chemin vers le même mot.",
+  "Un indice trop proche d’un ancien fait craquer le code. Prends un autre chemin vers le même mot.",
   "Seulement le sens du mot : pas d’orthographe, pas de nombre de lettres, pas de souvenir que seuls les tiens connaissent.",
   "Tu peux viser large : un titre de film, un personnage, une expression. Tant que ton équipe suit.",
 ];
@@ -59,7 +59,7 @@ export function cluesTip(state: GameState, team: TeamId): string | null {
     return "Ton équipe a déjà un malentendu. Un deuxième et c’est perdu : sois clair pour les tiens.";
   }
   if (state.teams[otherTeam(team)].interceptions === 1) {
-    return "L’autre équipe a déjà une interception. Une de plus et elle gagne : brouille les pistes.";
+    return "L’autre équipe a déjà craqué un code. Un de plus et elle gagne : brouille les pistes.";
   }
   if (round === state.settings.maxRounds) return "Dernière manche. Tout se joue maintenant.";
   return CLUE_TIPS[(round - 3) % CLUE_TIPS.length];
@@ -103,13 +103,13 @@ export function revealTip(state: GameState): string | null {
   const intercepted = interceptionAllowed(state) && sameCode(transmission.interceptGuess, transmission.code);
   const { interceptions, miscommunications } = totals(state);
   if (intercepted && interceptions === 1) {
-    return "Première interception de la partie : un jeton pour eux, son voyant s’allume en haut. Deux et ils gagnent.";
+    return "Premier code craqué de la partie : son voyant s’allume en haut. Deux et ils gagnent.";
   }
   if (!understood && miscommunications === 1) {
-    return "Premier malentendu : un jeton contre l’équipe. Le crypteur peut maintenant expliquer ses indices, l’autre équipe écoute aussi.";
+    return "Premier malentendu pour l’équipe. Le crypteur peut maintenant expliquer ses indices, l’autre équipe écoute aussi.";
   }
   if (round.number === 2 && state.active === "A" && !intercepted) {
-    return "Interception ratée : aucune pénalité. Ces indices rejoignent le carnet, ils aideront la prochaine fois.";
+    return "Code pas craqué : aucune pénalité. Ces indices rejoignent le carnet, ils aideront la prochaine fois.";
   }
   return null;
 }

@@ -76,7 +76,7 @@ export function LocalGame({ initial, onExit }: { initial: LocalSave; onExit: () 
   const revealLabel =
     state.active === "A" ? (
       <>
-        SIGNAL SUIVANT ▶
+        CODE SUIVANT ▶
         <small>
           {state.settings.simultaneous ? "celui" : "au tour"} de l’équipe {teamMark("B")} {state.teams.B.name.toUpperCase()}
         </small>

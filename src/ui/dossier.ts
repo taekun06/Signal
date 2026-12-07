@@ -15,7 +15,7 @@ const INK: Record<TeamId, { ph: string; hi: string; dim: string; glow: string }>
 const STAMP = "#ff5a45";
 
 const REASONS: Record<string, string> = {
-  interceptions: "deux interceptions réussies",
+  interceptions: "deux codes craqués",
   miscommunications: "deux malentendus chez l’adversaire",
   points: "victoire aux points",
   tiebreak: "victoire au départage",
@@ -99,7 +99,7 @@ export async function renderDossier(state: GameState): Promise<HTMLCanvasElement
     ctx.fillStyle = ink.dim;
     ctx.textAlign = "right";
     ctx.fillText(
-      `${t.interceptions} interception${t.interceptions > 1 ? "s" : ""} · ${t.miscommunications} malentendu${t.miscommunications > 1 ? "s" : ""}`,
+      `${t.interceptions} code${t.interceptions > 1 ? "s" : ""} craqué${t.interceptions > 1 ? "s" : ""} · ${t.miscommunications} malentendu${t.miscommunications > 1 ? "s" : ""}`,
       W - PAD,
       y,
     );
